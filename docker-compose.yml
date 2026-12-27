@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mail
+      POSTGRES_PASSWORD: mail
+      POSTGRES_DB: mail
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mail -d mail"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # Local development image (includes test tooling). Source is mounted for live edits.
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://mail:mail@db:5432/mail
+      GOOGLE_CLIENT_SECRETS_FILE: /run/secrets/google_client.json
+    volumes:
+      - ./backend:/app
+      # GOOGLE_CLIENT_FILE is set in the repo-root .env (not committed).
+      - ${GOOGLE_CLIENT_FILE:?set GOOGLE_CLIENT_FILE in .env}:/run/secrets/google_client.json:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

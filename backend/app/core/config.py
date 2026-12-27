@@ -1,0 +1,61 @@
+import base64
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    environment: Literal["dev", "test", "production"] = "dev"
+    database_url: str = "postgresql+psycopg://mail:mail@localhost:5433/mail"
+    public_base_url: str = "http://localhost:8000"
+    dashboard_url: str = "http://localhost:3000"
+
+    secret_key: str
+    token_key: str
+    recipient_hmac_key: str
+    recipient_enc_key: str
+
+    google_client_secrets_file: str | None = None
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+
+    dev_login_enabled: bool = False
+    session_ttl_hours: int = 24 * 14
+
+    @model_validator(mode="after")
+    def _validate(self) -> "Settings":
+        if self.environment == "production" and self.dev_login_enabled:
+            raise ValueError("DEV_LOGIN_ENABLED must be false in production")
+        for name in ("secret_key", "token_key", "recipient_hmac_key"):
+            if len(getattr(self, name)) < 32:
+                raise ValueError(f"{name.upper()} must be at least 32 characters")
+        if len(self.recipient_enc_key_bytes) != 32:
+            raise ValueError("RECIPIENT_ENC_KEY must be base64url of exactly 32 bytes")
+        if self.google_client_secrets_file and not self.google_client_id:
+            data = json.loads(Path(self.google_client_secrets_file).read_text())["web"]
+            self.google_client_id = data["client_id"]
+            self.google_client_secret = data["client_secret"]
+        return self
+
+    @property
+    def recipient_enc_key_bytes(self) -> bytes:
+        return base64.urlsafe_b64decode(self.recipient_enc_key)
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def google_redirect_uri(self) -> str:
+        return f"{self.public_base_url}/v1/auth/google/callback"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

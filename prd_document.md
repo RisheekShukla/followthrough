@@ -1,0 +1,222 @@
+# Product Requirements Document (v2.1 — Amended after review)
+## Email Engagement & Growth Intelligence Platform
+
+**Product owner:** Risheek (decision owner)  
+**Working model:** Risheek (decisions) + Architecture/Review + Claude (implementation & testing)  
+**Market:** India-first, globally extensible  
+**Delivery target:** 7-day functional private-beta MVP sprint, Gmail only (public release is a separate milestone)  
+**Status:** v2.1 approved on 2026-12-27, including the Section 9 decisions as proposed; Phase 1 (Day 1) in planning  
+
+---
+
+## 1. Product Vision & Positioning
+
+Build an independent, **analytics-first email engagement SaaS** for **Gmail and Outlook**. Users enable tracking inside their normal compose window, send through their existing mailbox, and view engagement in a unified dashboard. We are **not** building a new email client or a full CRM in the MVP.
+
+**Product promise:** Understand what happens after you send an email, prioritize follow-ups, and discover which communication approaches produce better outcomes.
+
+**Differentiation:** Open tracking alone is a commodity. Our defensible value is **outcome analytics** (which emails get replies, meetings and wins) built on honest signals. Reply detection is therefore the first priority after the beta, not a later add-on.
+
+### The Hybrid Signal Strategy (Why We Don't Rely on Pixels Alone)
+Because Apple Mail Privacy Protection (MPP), Gmail's image proxy, and corporate security scanners distort simple pixel tracking, we use a **Hybrid Signal Model**:
+
+1. **Open Pixel (Supporting Signal):** Records image-load requests honestly with confidence labels (`observed`, `likely_automated`, `uncertain`) instead of faking read confirmation.
+2. **Smart Link Tracking (Strongest Automatic Signal in P0):** Redirects eligible HTTPS links (`GET /r/{opaque_token}`), applies conservative scanner/bot filtering, and captures real browser intent. Many one-to-one emails contain no links, so this signal is strong when present but not universal.
+3. **Replies and Outcomes (Primary Signal Overall):** In P0 the sender records replies and outcomes manually. In P1, mailbox sync detects them automatically.
+4. **Mailbox Sync & Hosted Document Viewer (P1/P2):**
+   - **Mailbox Sync (P1, first priority):** Authorized Gmail API / Microsoft Graph integration for real sent confirmations, replies, bounces, and response latency.
+   - **Hosted Proposal/Deck Viewer (P2):** Optional DocSend-style hosted link for pitch decks and proposals where email proxies cannot interfere (always offering a toggle to send normal attachments for NDAs, contracts, or strict enterprise clients).
+
+---
+
+## 2. Core Guardrails (Non-Negotiables)
+
+- **Failure-safe sending:** If the tracking API is unreachable or a user hits their monthly quota, ordinary untracked emails must still send normally without altering drafts or blocking delivery. Existing safe tracked links should keep resolving even after subscription downgrades.
+- **Data minimization by default:** Do not store full email bodies or attachments, do not collect GPS coordinates or device fingerprints, and do not persist raw IP addresses. IP address and user agent are used **in memory at request time** for scanner classification and coarse region; only the derived classification, reason and region are stored. Deeper features (e.g., AI context reading) stay optional/opt-in in later phases.
+- **No proxy bypassing:** Accept email client privacy protections, keep Google/Microsoft OAuth scopes minimal, and avoid spyware-like patterns that jeopardize store reviews.
+- **Safe redirects only:** `GET /r/{opaque_token}` must only resolve registered, validated HTTPS destinations stored in the database—never accept arbitrary redirect URLs from request parameters.
+- **Redirector abuse controls:** The shared tracking domain must not become a phishing-laundering tool. See Section 5.
+- **Tenant isolation:** Every management API query must be scoped by authenticated workspace membership. Never expose email addresses, subjects, or recipient identity in public tracking URLs.
+
+---
+
+## 3. Scope & Release Priorities
+
+### P0 — 7-Day Private Beta MVP (Gmail only)
+- User auth, single workspace, and account disconnect/deletion controls.
+- Sender-controlled **Gmail Chrome extension (Manifest V3)** for **one-to-one HTML compose**, distributed by private sideload/unlisted install.
+- Tracking toggle, link tracking toggle, duplicate-injection protection, and graceful fallback when tracking is off or unsupported (plain text/group emails).
+- **Sender self-open suppression** (Section 4.2).
+- Open tracking pixel (`GET /p/{opaque_token}.png`) and safe HTTPS link redirect (`GET /r/{opaque_token}`) with link eligibility rules and abuse controls (Section 5).
+- Basic automated/scanner filtering and honest confidence labels.
+- Unified responsive **Next.js dashboard**: overview metrics (with explicit denominators), message list, message timeline, hybrid engagement states, and manual outcomes/follow-up reminders.
+- Plan quota enforced from a manually set plan flag. **No payment integration in P0.**
+- Sender-managed do-not-track list (recipients/domains that are never tracked).
+- **Started on Day 1, in parallel:** Google OAuth verification and security assessment for the restricted Gmail scopes that P1 mailbox sync needs. This takes weeks and is the critical path for P1.
+
+### P1 — Next Release (in priority order)
+1. Authorized Gmail API mailbox sync (confirmed sent status, replies, bounces, response latency).
+2. **Outlook Web add-in (Office.js)** for one-to-one HTML compose, then Microsoft Graph mailbox sync.
+3. Free/Pro billing with signed, idempotent webhooks.
+4. Automated follow-up queue and CSV export.
+5. Outlook desktop compatibility testing.
+
+### P2 — Expansion
+- Custom tracking domains (for enterprise trust and deliverability).
+- Hosted Document/Proposal Viewer (with "Allow PDF Download" toggle).
+- Campaigns, personalization, A/B testing, team workspaces.
+- Calendar/CRM integrations, public API/webhooks, optional opt-in AI follow-up drafts.
+
+---
+
+## 4. Message States, Sending and Self-Opens
+
+### 4.1 Dashboard states
+Every tracked message maps to one of four states. Scanner noise is a classification of an **event**, not a state of a message: events classified as automated are excluded from state calculation, notifications and metrics, and remain visible in the timeline with their label.
+
+1. **Full Signal (High Confidence):** Open signal + scanner-filtered link click.
+2. **Engaged Without Open:** Pixel blocked or cached by a proxy, but the recipient clicked a link, or a reply was recorded (manually in P0, automatically in P1).
+3. **Open Only (Weak / Uncertain):** Only a pixel request arrived (labeled `observed` or `uncertain`) + follow-up reminder.
+4. **No Signal Detected:** No human-classified open, click or reply yet — surfaced in the follow-up queue (or `Delivery Failed` if bounced, in P1). A message with only automated events is in this state.
+
+### 4.2 Sender self-open suppression
+The sender viewing their own message must never count as an open.
+- The extension prevents the pixel from loading in the sender's own Gmail views (compose, Sent, thread view), including loads routed through Gmail's image proxy.
+- The server ignores open events on messages still in `prepared` status.
+
+### 4.3 Send status rules
+| Situation | Status |
+|---|---|
+| Tracking injected into a draft | `prepared` |
+| Extension observes the send completing | `sent` |
+| Extension observes Undo Send | `cancelled` |
+| Scheduled send, or send not observed, and a recipient event later arrives | `sent` with `source = inferred` |
+| `prepared` for 30 days with no events | expired; excluded from metrics |
+
+Quota is consumed when a message becomes `sent`, not when it is prepared. Metrics denominators count `sent` messages only.
+
+---
+
+## 5. Link Tracking Rules and Abuse Controls
+
+### Links that are never rewritten
+- Links whose visible text is itself a URL or domain (a mismatch between text and destination looks like phishing).
+- Non-HTTPS links, `mailto:`, `tel:` and anchors.
+- Unsubscribe links.
+- Links that appear to carry one-time or signed credentials (password resets, magic links, signed file or calendar URLs).
+- Links to destinations on the do-not-track list.
+
+Stored destinations are full URLs and may contain personal data in query strings; they are covered by retention and deletion like any other message data.
+
+### Abuse controls (P0)
+- Destination reputation check at registration (e.g., a safe-browsing lookup); flagged destinations are not rewritten.
+- Per-account and per-workspace rate limits on message and link registration.
+- Private beta is invite-only; no open self-signup on the shared tracking domain.
+- Admin kill switch per link, per message and per workspace. A disabled link shows a neutral interstitial, never a redirect.
+- Abuse report contact published on the tracking domain.
+
+---
+
+## 6. Proposed Pricing (To Validate in Beta; Not Charged in P0)
+
+| Tier | India | International | Intended Entitlement |
+|---|---:|---:|---|
+| **Free** | ₹0 | $0 | 200 tracked sends/month; basic open signals; small link quota; 7-day event history |
+| **Pro** | ₹299/mo | $4.99/mo | 5,000 tracked sends/month; full open & link analytics; 90-day history; CSV; future reply & doc viewer features |
+| **Business** *(Later)* | ₹799/user/mo | $12.99/user/mo | Team workspaces, custom domains, campaigns, API/webhooks |
+
+Beta users are assigned a plan manually. Payment integration ships in P1.
+
+---
+
+## 7. Technical Architecture & Stack
+
+### Architecture: Modular Monolith
+One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, serving thin client integrations (Gmail extension in P0; Outlook Web add-in in P1). Separate public capture/redirect routes from authenticated management routes. Keep public pixel/redirect paths fast and lightweight so analytics/enrichment never block them.
+
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.12+, FastAPI, Pydantic |
+| Database | PostgreSQL, SQLAlchemy 2, Alembic (UTC timestamps, indexed opaque token hashes) |
+| Dashboard | Next.js, React, TypeScript, Tailwind CSS |
+| Gmail Client | TypeScript + Chrome Manifest V3 |
+| Outlook Client (P1) | Office.js + TypeScript + Outlook Web add-in manifest |
+| Auth & Security | Managed OIDC or vetted auth library; least-privilege OAuth; encrypted secrets |
+| Testing | `pytest`, `httpx`, Playwright, TypeScript tests, provider/failure fixtures |
+| Runtime | Docker, managed HTTPS hosting, GitHub Actions CI |
+
+### Core API Endpoints
+| Method / Route | Auth | Purpose |
+|---|---|---|
+| `POST /v1/tracked-messages` | App session | Idempotently register draft/message and eligible HTTPS link destinations |
+| `PATCH /v1/tracked-messages/{id}/status` | App session | Update `prepared` / `sent` / `cancelled` status per Section 4.3 |
+| `GET /p/{opaque_token}.png` | Public | Record observed open request (if allowed) and return generic 1×1 transparent PNG |
+| `GET /r/{opaque_token}` | Public | Resolve validated stored URL, record click event, return HTTP 302 (neutral interstitial if disabled) |
+| `GET /v1/messages` | App session | Filtered, paginated tracked message list |
+| `GET /v1/messages/{id}/timeline` | App session | Chronological event history with confidence labels |
+| `GET /v1/analytics/overview` | App session | Workspace-scoped aggregation with explicit denominators |
+| `PATCH /v1/messages/{id}/outcome` | App session | Manual outcome status (`pending_followup`, `replied`, `meeting_booked`, `won`/`lost`) |
+| `GET/PUT /v1/suppressions` | App session | Manage the do-not-track list |
+| `DELETE /v1/account` | App session | Account disconnect & deletion workflow |
+| `POST /v1/billing/webhook` *(P1)* | Verified signature | Idempotent subscription state updates |
+
+### Core Data Model Entities
+- `users` (`id`, `auth_subject`, `timezone`, `locale`)
+- `workspaces` / `workspace_members` (`id`, `user_id`, `role`)
+- `connected_accounts` (`id`, `workspace_id`, `provider`, `external_account_id`, `state`)
+- `messages` (`id`, `workspace_id`, `account_id`, `subject_or_label`, `status`, `status_source`, `sent_at`, `provider_message_id`, `provider_thread_id`, `created_at`)
+- `recipient_bindings` (`id`, `message_id`, `opaque_token_hash`, `recipient_address_encrypted`, `recipient_address_hash`) — the address is shown only in the authenticated dashboard; the hash supports do-not-track matching
+- `tracked_links` (`id`, `message_id`, `token_hash`, `validated_destination`, `enabled`, `created_at`)
+- `engagement_events` (`id`, `workspace_id`, `message_id`, `link_id`, `event_type`, `occurred_at_utc`, `received_at_utc`, `classification`, `classification_reason`, `coarse_region`, `source`)
+- `outcomes` / `reminders` (`id`, `message_id`, `outcome_type`, `source`, `recorded_at`, `due_at`)
+- `subscriptions` / `usage` (`workspace_id`, `plan`, `billing_region`, `status`, `period`, `usage_count`)
+- `suppressions` (`workspace_id`, `address_hash` or `domain`, `created_at`) / `audit_logs` (privacy/deletion, security and abuse events)
+
+---
+
+## 8. Seven-Day Engineering Roadmap
+
+- **Day 1 — Foundation & Core:** Repo setup, FastAPI + PostgreSQL, Alembic migrations, auth/tenant boundaries, message registry, opaque token strategy. Submit Google OAuth verification for P1 scopes.
+- **Day 2 — Tracking Engine:** `GET /p/` pixel endpoint, `GET /r/` safe redirect endpoint, event ingestion, request-time classification, link eligibility rules, classification fixtures, failure/degradation tests.
+- **Days 3–4 — Gmail Extension:** MV3 private sideload; 1-to-1 HTML compose, toggles, duplicate-injection protection, send/undo detection, self-open suppression, tracking-off tests.
+- **Day 5 — Analytics Dashboard:** Next.js overview, message list, timeline, four states, confidence labels, manual outcomes/reminders, responsive UI.
+- **Day 6 — Hardening & Deployment:** Plan quota flag, abuse controls (reputation check, rate limits, kill switch), do-not-track list, HTTPS deployment, monitoring, disconnect/delete controls.
+- **Day 7 — Validation & Private Beta:** E2E tests from Gmail to Gmail, Outlook and Apple Mail recipients; edge cases (blocked images, scanners, outages, cross-tenant access, self-opens, undo send); load check; private beta for 10–20 invited users.
+
+### Beta success criteria (proposed, 2-week beta)
+- At least 10 users each send 20 or more tracked emails.
+- Zero incidents of a blocked or altered send caused by tracking.
+- Zero sender self-opens recorded as recipient opens in test scenarios.
+- Fewer than 5% of scanner-fixture events misclassified as human.
+- At least half of active users record one or more manual outcomes (tests whether outcome analytics is wanted).
+- Zero cross-tenant data exposures and zero abuse reports against the tracking domain.
+
+---
+
+## 9. Decisions (approved 2026-12-27)
+
+1. **Recipient address storage:** the recipient address is stored encrypted so the dashboard can show who a message went to.
+2. **Legal position before public release:** a legal review of India's DPDP Act and EU rules on tracking pixels is a gate for public release, not for the invite-only beta.
+3. **Beta success thresholds:** the numbers in Section 8 are adopted.
+4. **Pricing:** unchanged from v2.0; to be checked against free competitors before charging.
+5. **Google verification:** to start on Day 1. Owner and assessment budget still need to be named.
+
+---
+
+## 10. Changes from v2.0
+
+- P0 narrowed to Gmail only; Outlook add-in moved to P1.
+- Billing and webhooks moved to P1; P0 uses a manual plan flag.
+- Mailbox sync made the first P1 priority; Google verification starts on Day 1.
+- Hosted Document Viewer moved from P1 to P2.
+- Dashboard states reduced from five to four; scanner noise is now an event classification.
+- Added: sender self-open suppression, send status rules, link eligibility rules, redirector abuse controls, do-not-track list, recipient field in the data model, request-time IP handling, beta success criteria, open decisions.
+
+---
+
+## 11. Working Rules for Claude
+
+1. **Inspect before coding:** Always inspect the repository structure and propose a bounded implementation plan before writing code. Wait for architecture/scope approval on each phase.
+2. **Preserve guardrails:** Never bypass privacy protections, never add open redirects, never break untracked email sending, and never expose tenant data across workspaces.
+3. **Verify everything:** Run relevant unit/integration tests and report exact changed files, command outputs, failures, and remaining limitations.
+4. **Stay scoped to P0:** Do not build the Outlook add-in, payment integration, mailbox sync, Kubernetes, Kafka, microservices, AI features, or hosted document viewers during the 7-day MVP sprint unless explicitly instructed.
