@@ -1,13 +1,12 @@
 import hashlib
 import json
 import uuid
-from datetime import UTC, date, datetime
+from datetime import datetime
 from typing import Literal
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -16,16 +15,19 @@ from app.core.auth import AuthContext, get_auth
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import derive_token, encrypt_address, hash_address, hash_token
-from app.models import ConnectedAccount, Message, RecipientBinding, TrackedLink, Usage
+from app.models import ConnectedAccount, Message, RecipientBinding, TrackedLink
+from app.services.links import link_rejection
+from app.services.messages import mark_cancelled, mark_sent
 
 router = APIRouter(prefix="/v1/tracked-messages", tags=["tracked-messages"])
 
 MAX_LINKS = 50
-MAX_URL_LENGTH = 2048
 
 
 class LinkIn(BaseModel):
     url: str = Field(max_length=8192)
+    # Visible anchor text, used only to decide eligibility; it is not stored.
+    text: str | None = Field(default=None, max_length=2000)
 
 
 class TrackedMessageIn(BaseModel):
@@ -70,24 +72,6 @@ class StatusOut(BaseModel):
     sent_at: datetime | None
 
 
-def link_rejection(url: str) -> str | None:
-    """Day 1 structural validation only; eligibility rules and reputation checks come on Day 2."""
-    if len(url) > MAX_URL_LENGTH:
-        return "too_long"
-    try:
-        parts = urlsplit(url)
-        host = parts.hostname
-    except ValueError:
-        return "invalid_url"
-    if parts.scheme.lower() != "https":
-        return "not_https"
-    if not host:
-        return "invalid_url"
-    if parts.username or parts.password:
-        return "embedded_credentials"
-    return None
-
-
 def _fingerprint(body: TrackedMessageIn) -> str:
     payload = body.model_dump(mode="json", exclude={"idempotency_key"})
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
@@ -103,7 +87,7 @@ def _response(db: Session, message: Message, body: TrackedMessageIn) -> TrackedM
     skipped = [
         SkippedLinkOut(position=i, url=link.url, reason=reason)
         for i, link in enumerate(body.links)
-        if (reason := link_rejection(link.url))
+        if (reason := link_rejection(link.url, link.text))
     ]
     return TrackedMessageOut(
         message_id=message.id,
@@ -185,7 +169,7 @@ def register_message(
         )
     )
     for position, link in enumerate(body.links):
-        if link_rejection(link.url) is None:
+        if link_rejection(link.url, link.text) is None:
             db.add(
                 TrackedLink(
                     message_id=message.id,
@@ -207,27 +191,6 @@ def register_message(
     return _response(db, message, body)
 
 
-def _bump_usage(db: Session, workspace_id: uuid.UUID, period: date, delta: int) -> None:
-    if delta > 0:
-        stmt = insert(Usage).values(workspace_id=workspace_id, period=period, usage_count=delta)
-        db.execute(
-            stmt.on_conflict_do_update(
-                index_elements=["workspace_id", "period"],
-                set_={"usage_count": Usage.usage_count + delta},
-            )
-        )
-    else:
-        db.execute(
-            update(Usage)
-            .where(
-                Usage.workspace_id == workspace_id,
-                Usage.period == period,
-                Usage.usage_count >= -delta,
-            )
-            .values(usage_count=Usage.usage_count + delta)
-        )
-
-
 @router.patch("/{message_id}/status", response_model=StatusOut)
 def update_status(
     message_id: uuid.UUID,
@@ -246,15 +209,9 @@ def update_status(
 
     if message.status != body.status:
         if message.status == "prepared" and body.status == "sent":
-            message.status = "sent"
-            message.status_source = "observed"
-            message.sent_at = datetime.now(UTC)
-            _bump_usage(db, auth.workspace_id, message.sent_at.date().replace(day=1), 1)
-        elif message.status == "prepared" and body.status == "cancelled":
-            message.status = "cancelled"
-        elif message.status == "sent" and body.status == "cancelled":
-            _bump_usage(db, auth.workspace_id, message.sent_at.date().replace(day=1), -1)
-            message.status = "cancelled"
+            mark_sent(db, message, source="observed")
+        elif message.status in ("prepared", "sent") and body.status == "cancelled":
+            mark_cancelled(db, message)
         else:
             raise HTTPException(
                 status.HTTP_409_CONFLICT,

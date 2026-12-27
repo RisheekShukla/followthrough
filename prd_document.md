@@ -1,11 +1,11 @@
-# Product Requirements Document (v2.1 — Amended after review)
+# Product Requirements Document (v2.2 — Amended after review)
 ## Email Engagement & Growth Intelligence Platform
 
 **Product owner:** Risheek (decision owner)  
 **Working model:** Risheek (decisions) + Architecture/Review + Claude (implementation & testing)  
 **Market:** India-first, globally extensible  
 **Delivery target:** 7-day functional private-beta MVP sprint, Gmail only (public release is a separate milestone)  
-**Status:** v2.1 approved on 2026-12-27, including the Section 9 decisions as proposed; Phase 1 (Day 1) in planning  
+**Status:** v2.2 approved on 2026-12-27 (v2.1 plus Sent-copy cleaning in the beta); Days 1–2 built  
 
 ---
 
@@ -33,7 +33,7 @@ Because Apple Mail Privacy Protection (MPP), Gmail's image proxy, and corporate 
 
 - **Failure-safe sending:** If the tracking API is unreachable or a user hits their monthly quota, ordinary untracked emails must still send normally without altering drafts or blocking delivery. Existing safe tracked links should keep resolving even after subscription downgrades.
 - **Data minimization by default:** Do not store full email bodies or attachments, do not collect GPS coordinates or device fingerprints, and do not persist raw IP addresses. IP address and user agent are used **in memory at request time** for scanner classification and coarse region; only the derived classification, reason and region are stored. Deeper features (e.g., AI context reading) stay optional/opt-in in later phases.
-- **No proxy bypassing:** Accept email client privacy protections, keep Google/Microsoft OAuth scopes minimal, and avoid spyware-like patterns that jeopardize store reviews.
+- **No proxy bypassing:** Accept email client privacy protections, keep Google/Microsoft OAuth scopes minimal, and avoid spyware-like patterns that jeopardize store reviews. The one Gmail mailbox permission in P0 is the one needed for Sent-copy cleaning (Section 4.2); it is used for nothing else.
 - **Safe redirects only:** `GET /r/{opaque_token}` must only resolve registered, validated HTTPS destinations stored in the database—never accept arbitrary redirect URLs from request parameters.
 - **Redirector abuse controls:** The shared tracking domain must not become a phishing-laundering tool. See Section 5.
 - **Tenant isolation:** Every management API query must be scoped by authenticated workspace membership. Never expose email addresses, subjects, or recipient identity in public tracking URLs.
@@ -46,13 +46,13 @@ Because Apple Mail Privacy Protection (MPP), Gmail's image proxy, and corporate 
 - User auth, single workspace, and account disconnect/deletion controls.
 - Sender-controlled **Gmail Chrome extension (Manifest V3)** for **one-to-one HTML compose**, distributed by private sideload/unlisted install.
 - Tracking toggle, link tracking toggle, duplicate-injection protection, and graceful fallback when tracking is off or unsupported (plain text/group emails).
-- **Sender self-open suppression** (Section 4.2).
+- **Sender self-open suppression** (Section 4.2), including **Sent-copy cleaning** through the Gmail API. The Google app stays in testing mode for the beta: up to 100 named test users, no Google review needed, and users reconnect every 7 days.
 - Open tracking pixel (`GET /p/{opaque_token}.png`) and safe HTTPS link redirect (`GET /r/{opaque_token}`) with link eligibility rules and abuse controls (Section 5).
 - Basic automated/scanner filtering and honest confidence labels.
 - Unified responsive **Next.js dashboard**: overview metrics (with explicit denominators), message list, message timeline, hybrid engagement states, and manual outcomes/follow-up reminders.
 - Plan quota enforced from a manually set plan flag. **No payment integration in P0.**
 - Sender-managed do-not-track list (recipients/domains that are never tracked).
-- **Started on Day 1, in parallel:** Google OAuth verification and security assessment for the restricted Gmail scopes that P1 mailbox sync needs. This takes weeks and is the critical path for P1.
+- **Started in parallel:** Google OAuth verification and security assessment for the restricted Gmail scopes. It is not needed for the beta (testing mode covers it) but is required before public release and removes the 7-day reconnect.
 
 ### P1 — Next Release (in priority order)
 1. Authorized Gmail API mailbox sync (confirmed sent status, replies, bounces, response latency).
@@ -80,9 +80,17 @@ Every tracked message maps to one of four states. Scanner noise is a classificat
 4. **No Signal Detected:** No human-classified open, click or reply yet — surfaced in the follow-up queue (or `Delivery Failed` if bounced, in P1). A message with only automated events is in this state.
 
 ### 4.2 Sender self-open suppression
-The sender viewing their own message must never count as an open.
-- The extension prevents the pixel from loading in the sender's own Gmail views (compose, Sent, thread view), including loads routed through Gmail's image proxy.
-- The server ignores open events on messages still in `prepared` status.
+The sender viewing their own message must never count as an open, on any device. The server cannot tell the sender from the recipient by IP address, because Gmail fetches images from Google's servers. Three layers handle it:
+
+1. **Sent-copy cleaning (main fix, works on every device including the phone):** after a tracked message is sent, the server uses the Gmail API to save a copy of the sent message without the tracking pixel and with the original link URLs, then moves the original to Trash. The sender's copy then has nothing to load. Safety rules:
+   - The clean copy must be confirmed saved before the original is touched.
+   - The original goes to Gmail's Trash (kept 30 days), never deleted permanently.
+   - If any step fails, the original is left exactly as it was and the failure is logged.
+   - The recipient's copy is never changed.
+2. **Extension, in the sender's Chrome:** prevents the pixel from loading in the sender's own Gmail views and tells the server that the sender is viewing the message, so the server ignores opens for it for a short window. This covers the seconds before the Sent copy is cleaned.
+3. **Server:** ignores open events on messages still in `prepared` status and younger than the inference threshold (Section 4.3).
+
+A "That was me" action in the dashboard lets the sender remove a wrong open if all three layers miss.
 
 ### 4.3 Send status rules
 | Situation | Status |
@@ -178,7 +186,7 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 
 - **Day 1 — Foundation & Core:** Repo setup, FastAPI + PostgreSQL, Alembic migrations, auth/tenant boundaries, message registry, opaque token strategy. Submit Google OAuth verification for P1 scopes.
 - **Day 2 — Tracking Engine:** `GET /p/` pixel endpoint, `GET /r/` safe redirect endpoint, event ingestion, request-time classification, link eligibility rules, classification fixtures, failure/degradation tests.
-- **Days 3–4 — Gmail Extension:** MV3 private sideload; 1-to-1 HTML compose, toggles, duplicate-injection protection, send/undo detection, self-open suppression, tracking-off tests.
+- **Days 3–4 — Gmail Extension:** MV3 private sideload; 1-to-1 HTML compose, toggles, duplicate-injection protection, send/undo detection, self-open suppression (extension layers plus Sent-copy cleaning through the Gmail API), tracking-off tests.
 - **Day 5 — Analytics Dashboard:** Next.js overview, message list, timeline, four states, confidence labels, manual outcomes/reminders, responsive UI.
 - **Day 6 — Hardening & Deployment:** Plan quota flag, abuse controls (reputation check, rate limits, kill switch), do-not-track list, HTTPS deployment, monitoring, disconnect/delete controls.
 - **Day 7 — Validation & Private Beta:** E2E tests from Gmail to Gmail, Outlook and Apple Mail recipients; edge cases (blocked images, scanners, outages, cross-tenant access, self-opens, undo send); load check; private beta for 10–20 invited users.
@@ -199,7 +207,10 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 2. **Legal position before public release:** a legal review of India's DPDP Act and EU rules on tracking pixels is a gate for public release, not for the invite-only beta.
 3. **Beta success thresholds:** the numbers in Section 8 are adopted.
 4. **Pricing:** unchanged from v2.0; to be checked against free competitors before charging.
-5. **Google verification:** to start on Day 1. Owner and assessment budget still need to be named.
+5. **Google verification:** to start in parallel. Owner and assessment budget still need to be named.
+6. **Sent-copy cleaning is in the beta** (approved 2026-12-27). The app may replace messages in the user's Sent folder under the safety rules in Section 4.2. IP-based sender detection is rejected.
+7. **Weekly Google reconnect** for beta users is accepted until verification completes.
+8. **Patent check:** Mailsuite describes its Sent-copy pixel removal as patented. Decision: proceed for the private beta with our own implementation.
 
 ---
 
@@ -212,6 +223,11 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 - Dashboard states reduced from five to four; scanner noise is now an event classification.
 - Added: sender self-open suppression, send status rules, link eligibility rules, redirector abuse controls, do-not-track list, recipient field in the data model, request-time IP handling, beta success criteria, open decisions.
 
+### Changes in v2.2
+- Sent-copy cleaning through the Gmail API moved from a P1 idea into the P0 beta; self-open suppression is now three layers plus a "That was me" action.
+- The Google app runs in testing mode for the beta, so verification no longer blocks any beta feature.
+- Day 2 as built: link registration accepts each link's visible text for the eligibility rules.
+
 ---
 
 ## 11. Working Rules for Claude
@@ -219,4 +235,4 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 1. **Inspect before coding:** Always inspect the repository structure and propose a bounded implementation plan before writing code. Wait for architecture/scope approval on each phase.
 2. **Preserve guardrails:** Never bypass privacy protections, never add open redirects, never break untracked email sending, and never expose tenant data across workspaces.
 3. **Verify everything:** Run relevant unit/integration tests and report exact changed files, command outputs, failures, and remaining limitations.
-4. **Stay scoped to P0:** Do not build the Outlook add-in, payment integration, mailbox sync, Kubernetes, Kafka, microservices, AI features, or hosted document viewers during the 7-day MVP sprint unless explicitly instructed.
+4. **Stay scoped to P0:** Do not build the Outlook add-in, payment integration, mailbox sync (other than Sent-copy cleaning), Kubernetes, Kafka, microservices, AI features, or hosted document viewers during the 7-day MVP sprint unless explicitly instructed.

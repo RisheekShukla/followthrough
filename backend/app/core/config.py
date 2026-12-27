@@ -27,6 +27,9 @@ class Settings(BaseSettings):
 
     dev_login_enabled: bool = False
     session_ttl_hours: int = 24 * 14
+    # A recipient event on a message still `prepared` after this long means it was sent
+    # without the extension observing it (PRD section 4.3). Earlier events are the sender's own.
+    infer_sent_after_seconds: int = 120
 
     @model_validator(mode="after")
     def _validate(self) -> "Settings":
