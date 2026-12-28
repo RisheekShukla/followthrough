@@ -16,6 +16,8 @@ from app.models.base import Base, created_at, in_list, uuid_pk
 
 MESSAGE_STATUSES = ("prepared", "sent", "cancelled", "expired")
 STATUS_SOURCES = ("observed", "inferred")
+# Progress of replacing the sender's Sent copy with one that has no tracking (PRD 4.2).
+SENT_COPY_STATUSES = ("pending", "inserted", "cleaned", "not_found", "failed", "skipped")
 EVENT_TYPES = ("open", "click", "reply", "bounce")
 CLASSIFICATIONS = ("observed", "likely_automated", "uncertain")
 EVENT_SOURCES = ("pixel", "redirect", "manual", "mailbox_sync")
@@ -40,6 +42,10 @@ class Message(Base):
             f"status_source IS NULL OR {in_list('status_source', STATUS_SOURCES)}",
             name="status_source",
         ),
+        CheckConstraint(
+            f"sent_copy_status IS NULL OR {in_list('sent_copy_status', SENT_COPY_STATUSES)}",
+            name="sent_copy_status",
+        ),
         Index("ix_messages_workspace_id_created_at", "workspace_id", "created_at"),
     )
 
@@ -56,6 +62,9 @@ class Message(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     provider_message_id: Mapped[str | None]
     provider_thread_id: Mapped[str | None]
+    sent_copy_status: Mapped[str | None]
+    sent_copy_detail: Mapped[str | None]
+    clean_copy_provider_id: Mapped[str | None]
     created_at: Mapped[datetime] = created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
