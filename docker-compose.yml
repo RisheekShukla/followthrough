@@ -25,7 +25,7 @@ services:
     volumes:
       - ./backend:/app
       # GOOGLE_CLIENT_FILE is set in the repo-root .env (not committed).
-      - ${GOOGLE_CLIENT_FILE:?set GOOGLE_CLIENT_FILE in .env}:/run/secrets/google_client.json:ro
+      - ${GOOGLE_CLIENT_FILE:?set GOOGLE_CLIENT_FILE  in .env}:/run/secrets/google_client.json:ro
     ports:
       - "8000:8000"
     depends_on:

@@ -53,3 +53,15 @@ def encrypt_address(address: str) -> bytes:
 def decrypt_address(blob: bytes) -> str:
     aes = AESGCM(get_settings().recipient_enc_key_bytes)
     return aes.decrypt(blob[:12], blob[12:], None).decode()
+
+
+def encrypt_secret(value: str) -> bytes:
+    """Encrypt a stored credential such as an OAuth refresh token."""
+    nonce = os.urandom(12)
+    aes = AESGCM(get_settings().recipient_enc_key_bytes)
+    return nonce + aes.encrypt(nonce, value.encode(), b"secret")
+
+
+def decrypt_secret(blob: bytes) -> str:
+    aes = AESGCM(get_settings().recipient_enc_key_bytes)
+    return aes.decrypt(blob[:12], blob[12:], b"secret").decode()

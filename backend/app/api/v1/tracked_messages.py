@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -18,6 +18,7 @@ from app.core.security import derive_token, encrypt_address, hash_address, hash_
 from app.models import ConnectedAccount, Message, RecipientBinding, TrackedLink
 from app.services.links import link_rejection
 from app.services.messages import mark_cancelled, mark_sent
+from app.services.sent_copy import run_with_retries
 
 router = APIRouter(prefix="/v1/tracked-messages", tags=["tracked-messages"])
 
@@ -195,6 +196,7 @@ def register_message(
 def update_status(
     message_id: uuid.UUID,
     body: StatusIn,
+    background: BackgroundTasks,
     auth: AuthContext = Depends(get_auth),
     db: Session = Depends(get_db),
 ):
@@ -210,6 +212,9 @@ def update_status(
     if message.status != body.status:
         if message.status == "prepared" and body.status == "sent":
             mark_sent(db, message, source="observed")
+            if get_settings().sent_copy_cleaning_enabled:
+                message.sent_copy_status = "pending"
+                background.add_task(run_with_retries, message.id)
         elif message.status in ("prepared", "sent") and body.status == "cancelled":
             mark_cancelled(db, message)
         else:

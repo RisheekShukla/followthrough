@@ -82,10 +82,11 @@ Every tracked message maps to one of four states. Scanner noise is a classificat
 ### 4.2 Sender self-open suppression
 The sender viewing their own message must never count as an open, on any device. The server cannot tell the sender from the recipient by IP address, because Gmail fetches images from Google's servers. Three layers handle it:
 
-1. **Sent-copy cleaning (main fix, works on every device including the phone):** after a tracked message is sent, the server uses the Gmail API to save a copy of the sent message without the tracking pixel and with the original link URLs, then moves the original to Trash. The sender's copy then has nothing to load. Safety rules:
-   - The clean copy must be confirmed saved before the original is touched.
-   - The original goes to Gmail's Trash (kept 30 days), never deleted permanently.
-   - If any step fails, the original is left exactly as it was and the failure is logged.
+1. **Sent-copy cleaning (main fix, works on every device including the phone):** after a tracked message is sent, the server uses the Gmail API to save a copy of the sent message without the tracking pixel and with the original link URLs, then permanently deletes the original. The sender's copy then has nothing to load. Safety rules:
+   - Before the original is touched, the saved clean copy is downloaded again and must be in Sent, in the same conversation, and match the original part by part (headers, body text, every attachment).
+   - The original is then deleted permanently, not trashed. Gmail shows a "1 deleted message in this conversation" bar for trashed messages, and its "View message" link would load the tracking pixel.
+   - If any step or check fails, the original is left exactly as it was, any unverified copy is removed from Sent, and the failure is logged.
+   - This needs Gmail's full-mailbox permission, the only one that allows permanent deletion. It is used only on messages the user sent with tracking on.
    - The recipient's copy is never changed.
 2. **Extension, in the sender's Chrome:** prevents the pixel from loading in the sender's own Gmail views and tells the server that the sender is viewing the message, so the server ignores opens for it for a short window. This covers the seconds before the Sent copy is cleaned.
 3. **Server:** ignores open events on messages still in `prepared` status and younger than the inference threshold (Section 4.3).
@@ -208,7 +209,7 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 3. **Beta success thresholds:** the numbers in Section 8 are adopted.
 4. **Pricing:** unchanged from v2.0; to be checked against free competitors before charging.
 5. **Google verification:** to start in parallel. Owner and assessment budget still need to be named.
-6. **Sent-copy cleaning is in the beta** (approved 2026-12-27). The app may replace messages in the user's Sent folder under the safety rules in Section 4.2. IP-based sender detection is rejected.
+6. **Sent-copy cleaning is in the beta** (approved 2026-12-27). The app may replace messages in the user's Sent folder under the safety rules in Section 4.2. IP-based sender detection is rejected. After a trial on a real mailbox (2026-12-28), the original is permanently deleted instead of trashed, with the stricter verification in Section 4.2.
 7. **Weekly Google reconnect** for beta users is accepted until verification completes.
 8. **Patent check:** Mailsuite describes its Sent-copy pixel removal as patented. Decision: proceed for the private beta with our own implementation.
 

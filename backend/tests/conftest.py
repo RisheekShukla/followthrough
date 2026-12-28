@@ -10,6 +10,7 @@ TEST_URL = _base.set(database="mail_test")
 os.environ["DATABASE_URL"] = TEST_URL.render_as_string(hide_password=False)
 os.environ["ENVIRONMENT"] = "test"
 os.environ["DEV_LOGIN_ENABLED"] = "true"
+os.environ["SENT_COPY_CLEANING_ENABLED"] = "false"  # no background Gmail calls in tests
 os.environ.setdefault("SECRET_KEY", "test-secret-key-" + "x" * 32)
 os.environ.setdefault("TOKEN_KEY", "test-token-key-" + "x" * 32)
 os.environ.setdefault("RECIPIENT_HMAC_KEY", "test-hmac-key-" + "x" * 32)

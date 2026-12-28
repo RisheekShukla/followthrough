@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, LargeBinary, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -65,6 +65,10 @@ class ConnectedAccount(Base):
     provider: Mapped[str]
     external_account_id: Mapped[str]
     state: Mapped[str] = mapped_column(server_default="active")
+    # Gmail API access for Sent-copy cleaning (PRD 4.2). Null until the user connects Gmail.
+    refresh_token_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
+    granted_scopes: Mapped[str | None]
+    token_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at()
 
 

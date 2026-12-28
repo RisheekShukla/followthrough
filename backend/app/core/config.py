@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     # without the extension observing it (PRD section 4.3). Earlier events are the sender's own.
     infer_sent_after_seconds: int = 120
 
+    # Sent-copy cleaning (PRD 4.2). Gmail only files a message under Sent once its Undo Send
+    # window has passed, so the job retries at these delays (seconds after the send is seen).
+    sent_copy_cleaning_enabled: bool = True
+    sent_copy_retry_delays: list[int] = [8, 20, 45, 120]
+
     @model_validator(mode="after")
     def _validate(self) -> "Settings":
         if self.environment == "production" and self.dev_login_enabled:
