@@ -10,15 +10,19 @@ ELIGIBLE = [
     ("https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdEFG/edit", "Doc"),
     ("https://calendly.com/someone/30min", "Book a time"),
     ("https://example.org/pricing", None),
+    ("http://example.org/", "site"),
+    ("HTTP://www.example.org/page?x=1", "our website"),
     ("https://example.org/confirmation-of-order", "Order details"),
 ]
 
 REJECTED = [
-    ("http://example.org/", "site", "not_https"),
-    ("mailto:someone@example.org", "email me", "not_https"),
-    ("tel:+911234567890", "call", "not_https"),
-    ("#section", "jump", "not_https"),
+    ("mailto:someone@example.org", "email me", "not_a_web_link"),
+    ("tel:+911234567890", "call", "not_a_web_link"),
+    ("#section", "jump", "not_a_web_link"),
     ("https://", "broken", "invalid_url"),
+    ("javascript:alert(1)", "click", "not_a_web_link"),
+    ("ftp://example.org/file", "file", "not_a_web_link"),
+    ("http://user:pw@example.org/", "login", "embedded_credentials"),
     ("https://user:pw@example.org/", "login", "embedded_credentials"),
     ("https://example.org/" + "a" * 2100, "long", "too_long"),
     # Visible text is itself a URL or domain.

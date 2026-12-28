@@ -43,8 +43,10 @@ def link_rejection(url: str, text: str | None = None) -> str | None:
         host = parts.hostname
     except ValueError:
         return "invalid_url"
-    if parts.scheme.lower() != "https":
-        return "not_https"
+    # http is accepted as well as https: Gmail's link dialog adds "http://" when the sender
+    # types an address without a scheme. The reader is sent to exactly what was registered.
+    if parts.scheme.lower() not in ("http", "https"):
+        return "not_a_web_link"
     if not host:
         return "invalid_url"
     if parts.username or parts.password:

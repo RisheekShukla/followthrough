@@ -38,12 +38,11 @@ def test_register_returns_opaque_urls_and_skips_unsafe_links(client, alice):
     assert body["status"] == "prepared"
     assert body["pixel_url"].startswith("http://localhost:8000/p/")
     assert body["pixel_url"].endswith(".png")
-    assert [link["position"] for link in body["links"]] == [0, 4]
+    assert [link["position"] for link in body["links"]] == [0, 1, 4]
     assert all(link["tracked_url"].startswith("http://localhost:8000/r/") for link in body["links"])
     assert {(s["position"], s["reason"]) for s in body["skipped_links"]} == {
-        (1, "not_https"),
         (2, "embedded_credentials"),
-        (3, "not_https"),
+        (3, "not_a_web_link"),
     }
 
     # Nothing identifying appears in the public URLs.
@@ -66,6 +65,7 @@ def test_database_holds_hashes_and_ciphertext_only(client, db, alice):
     links = db.scalars(select(TrackedLink).order_by(TrackedLink.position)).all()
     assert [link.validated_destination for link in links] == [
         "https://example.org/deck?id=1",
+        "http://insecure.example.org/",
         "https://example.org/pricing",
     ]
     assert links[0].token_hash == hash_token(link_token)
@@ -80,7 +80,7 @@ def test_replay_is_idempotent(client, db, alice):
     assert (first.status_code, second.status_code) == (201, 200)
     assert first.json() == second.json()
     assert len(db.scalars(select(Message)).all()) == 1
-    assert len(db.scalars(select(TrackedLink)).all()) == 2
+    assert len(db.scalars(select(TrackedLink)).all()) == 3
 
 
 def test_replay_with_a_different_body_conflicts(client, alice):
