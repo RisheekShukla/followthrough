@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     google_client_secret: str | None = None
 
     dev_login_enabled: bool = False
+    # Chrome extension ids allowed to sign in. Empty means any extension, for local development
+    # with an unpacked extension whose id varies; production must list ids explicitly.
+    allowed_extension_ids: list[str] = []
+    # While the extension reports that the sender is looking at a message, opens are not theirs
+    # to count (PRD 4.2). Also how far back an already recorded open is relabelled.
+    sender_view_window_seconds: int = 60
     session_ttl_hours: int = 24 * 14
     # A recipient event on a message still `prepared` after this long means it was sent
     # without the extension observing it (PRD section 4.3). Earlier events are the sender's own.
@@ -40,6 +46,8 @@ class Settings(BaseSettings):
     def _validate(self) -> "Settings":
         if self.environment == "production" and self.dev_login_enabled:
             raise ValueError("DEV_LOGIN_ENABLED must be false in production")
+        if self.environment == "production" and not self.allowed_extension_ids:
+            raise ValueError("ALLOWED_EXTENSION_IDS must be set in production")
         for name in ("secret_key", "token_key", "recipient_hmac_key"):
             if len(getattr(self, name)) < 32:
                 raise ValueError(f"{name.upper()} must be at least 32 characters")

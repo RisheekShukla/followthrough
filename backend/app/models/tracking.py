@@ -65,6 +65,8 @@ class Message(Base):
     sent_copy_status: Mapped[str | None]
     sent_copy_detail: Mapped[str | None]
     clean_copy_provider_id: Mapped[str | None]
+    # Set by the extension while the sender has this message on screen (PRD 4.2).
+    sender_viewing_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

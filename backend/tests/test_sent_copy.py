@@ -7,7 +7,13 @@ from sqlalchemy import select
 
 from app.core.security import decrypt_secret
 from app.models import ConnectedAccount, Message
-from app.services.gmail import GMAIL_SCOPE, GmailError, GmailNotConnected, store_gmail_grant
+from app.services.gmail import (
+    GMAIL_SCOPE,
+    GmailError,
+    GmailNotConnected,
+    GmailNotFound,
+    store_gmail_grant,
+)
 from app.services.sent_copy import CleaningError, build_clean_copy, clean_sent_copy, contains_token
 
 DESTINATION = "https://example.org/deck?id=1&ref=mail"
@@ -123,6 +129,8 @@ class FakeGmail:
 
     def get_raw(self, message_id):
         self._step("get_raw")
+        if message_id not in self.messages:
+            raise GmailNotFound("Gmail GET failed (404)")
         item = self.messages[message_id]
         return item["raw"], item["labels"], item["thread"]
 
@@ -303,6 +311,26 @@ def test_retry_after_a_crash_finishes_without_a_second_copy(db, sent):
     assert sent["run"]() == "cleaned"
     assert gmail.calls.count("insert") == 1
     assert original not in gmail.messages
+    assert len(in_sent(gmail)) == 1
+
+
+def test_delete_that_errors_but_went_through_is_recognised_on_retry(db, sent):
+    """Seen on a real mailbox: Gmail answered 500 to a delete. If it deleted anyway, the retry
+    must finish cleanly instead of failing forever on the missing original."""
+    gmail = sent["gmail"]
+    original = gmail.add(sent["mime"])
+    real_delete = gmail.delete
+
+    def delete_then_error(message_id):
+        real_delete(message_id)
+        raise GmailError("Gmail DELETE failed (500)")
+
+    gmail.delete = delete_then_error
+    assert sent["run"]() == "inserted"
+    assert original not in gmail.messages
+
+    assert sent["run"]() == "cleaned"
+    assert gmail.calls.count("insert") == 1
     assert len(in_sent(gmail)) == 1
 
 

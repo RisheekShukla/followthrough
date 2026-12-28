@@ -212,6 +212,9 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 6. **Sent-copy cleaning is in the beta** (approved 2026-12-27). The app may replace messages in the user's Sent folder under the safety rules in Section 4.2. IP-based sender detection is rejected. After a trial on a real mailbox (2026-12-28), the original is permanently deleted instead of trashed, with the stricter verification in Section 4.2.
 7. **Weekly Google reconnect** for beta users is accepted until verification completes.
 8. **Patent check:** Mailsuite describes its Sent-copy pixel removal as patented. Decision: proceed for the private beta with our own implementation.
+9. **Open for discussion (starred):**
+   - ★ **Links whose visible text is a web address stay untracked** (for example a link shown as `www.example.com`). Kept for now because a visible address that differs from the real destination looks like phishing to mail providers. Revisit with beta feedback.
+   - ★ **Plain `http://` links are not tracked.** Gmail's link dialog adds `http://` when the sender types an address without a scheme, so this affects ordinary use. Options: keep as is, or track them while still redirecting to the original `http://` address.
 
 ---
 

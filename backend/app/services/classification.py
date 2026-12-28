@@ -19,6 +19,9 @@ from dataclasses import dataclass
 OBSERVED = "observed"
 LIKELY_AUTOMATED = "likely_automated"
 UNCERTAIN = "uncertain"
+# Reason used with LIKELY_AUTOMATED when the open came from the sender's own screen. It is not
+# automation, but it is equally "not the recipient" and is excluded from metrics the same way.
+SENDER_VIEW = "sender_view"
 
 # A click this soon after an observed send is almost always a scanner detonating the link.
 CLICK_TOO_SOON_SECONDS = 10

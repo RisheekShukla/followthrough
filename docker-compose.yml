@@ -32,5 +32,20 @@ services:
       db:
         condition: service_healthy
 
+  # Builds and tests the Chrome extension. Run on demand:
+  #   docker compose run --rm extension            (install, typecheck, test, build)
+  # API_BASE picks the backend the built extension talks to.
+  extension:
+    image: node:22-slim
+    profiles: ["tools"]
+    working_dir: /ext
+    environment:
+      API_BASE: ${API_BASE:-http://localhost:8000}
+    volumes:
+      - ./extension:/ext
+      - extension_node_modules:/ext/node_modules
+    command: sh -c "npm install --no-audit --no-fund && npm run typecheck && npm test && npm run build"
+
 volumes:
   pgdata:
+  extension_node_modules:

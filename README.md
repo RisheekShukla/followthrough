@@ -7,7 +7,7 @@ Product scope and rules: [prd_document.md](prd_document.md).
 | Path | Contents |
 |---|---|
 | `backend/` | FastAPI API, SQLAlchemy models, Alembic migrations, tests |
-| `extension/` | Gmail Chrome extension (Days 3–4) |
+| `extension/` | Gmail Chrome extension (Manifest V3, TypeScript) |
 | `dashboard/` | Next.js dashboard (Day 5) |
 
 ## Local setup
@@ -32,6 +32,25 @@ docker compose run --rm backend alembic upgrade head
 ```
 
 On Git Bash for Windows, prefix these with `MSYS_NO_PATHCONV=1`.
+
+## Chrome extension
+
+Build it (also runs the type check and tests):
+
+```sh
+docker compose run --rm extension
+```
+
+Then load it in Chrome:
+
+1. Open `chrome://extensions` and switch on **Developer mode** (top right).
+2. Click **Load unpacked** and choose the `extension/dist` folder.
+3. Click the Followthrough icon in the toolbar and **Sign in with Google**. This also connects Gmail.
+4. Reload any open Gmail tab.
+
+After changing extension code, run the build again and press the reload arrow on the extension's card.
+
+To build against a different backend: `API_BASE=https://your-host docker compose run --rm extension`.
 
 ## Secrets
 

@@ -1,18 +1,26 @@
 import html
+import re
 from datetime import UTC, datetime
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydantic import BaseModel, EmailStr
-from sqlalchemy import update
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.core.auth import SESSION_COOKIE, AuthContext, get_auth, login_user
+from app.core.auth import (
+    SESSION_COOKIE,
+    AuthContext,
+    exchange_extension_code,
+    get_auth,
+    issue_extension_code,
+    login_user,
+)
 from app.core.config import get_settings
 from app.core.db import get_db
-from app.models import AuthSession
+from app.models import AuthSession, ConnectedAccount
 from app.services.gmail import GMAIL_SCOPE, store_gmail_grant
 
 router = APIRouter(prefix="/v1", tags=["auth"])
@@ -28,8 +36,11 @@ if _settings.google_client_id:
         client_kwargs={"scope": "openid email"},
     )
 
-
 _CONNECT_FLAG = "gmail_connect"
+_EXTENSION_REDIRECT = "extension_redirect"
+# Chrome gives every extension a private https://<extension id>.chromiumapp.org/ address that
+# only that extension can read. Sign-in results are only ever sent to an address of this shape.
+_EXTENSION_REDIRECT_PATTERN = re.compile(r"^https://([a-p]{32})\.chromiumapp\.org/[\w/-]*$")
 _CONNECTED_PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Gmail connected</title></head>
 <body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem">
@@ -57,23 +68,20 @@ def _google():
     return client
 
 
-@router.get("/auth/google/login")
-async def google_login(request: Request):
-    request.session.pop(_CONNECT_FLAG, None)
-    return await _google().authorize_redirect(request, get_settings().google_redirect_uri)
-
-
-@router.get("/auth/google/gmail/connect")
-async def gmail_connect(request: Request):
-    """Sign in and grant Gmail access in one step (needed for Sent-copy cleaning, PRD 4.2).
+async def _start(request: Request, connect_gmail: bool):
+    """Begin Google sign-in, optionally asking for Gmail access in the same consent.
 
     `access_type=offline` with `prompt=consent` makes Google return a refresh token every time,
-    which is what lets the server act after the user has closed the tab.
+    which is what lets the server clean the Sent copy after the user has closed the tab.
     """
+    redirect_uri = get_settings().google_redirect_uri
+    if not connect_gmail:
+        request.session.pop(_CONNECT_FLAG, None)
+        return await _google().authorize_redirect(request, redirect_uri)
     request.session[_CONNECT_FLAG] = True
     return await _google().authorize_redirect(
         request,
-        get_settings().google_redirect_uri,
+        redirect_uri,
         scope=f"openid email {GMAIL_SCOPE}",
         access_type="offline",
         prompt="consent",
@@ -81,8 +89,38 @@ async def gmail_connect(request: Request):
     )
 
 
+@router.get("/auth/google/login")
+async def google_login(request: Request):
+    request.session.pop(_EXTENSION_REDIRECT, None)
+    return await _start(request, connect_gmail=False)
+
+
+@router.get("/auth/google/gmail/connect")
+async def gmail_connect(request: Request):
+    """Sign in and grant Gmail access in one step (needed for Sent-copy cleaning, PRD 4.2)."""
+    request.session.pop(_EXTENSION_REDIRECT, None)
+    return await _start(request, connect_gmail=True)
+
+
+@router.get("/auth/extension/start")
+async def extension_start(request: Request, redirect_uri: str, connect_gmail: bool = True):
+    """Sign-in for the browser extension (opened through chrome.identity.launchWebAuthFlow).
+
+    Ends by redirecting to the extension's private chromiumapp.org address with a one-time code,
+    which the extension exchanges for its own session token.
+    """
+    match = _EXTENSION_REDIRECT_PATTERN.match(redirect_uri)
+    allowed = get_settings().allowed_extension_ids
+    if not match or (allowed and match.group(1) not in allowed):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unrecognised extension")
+    request.session[_EXTENSION_REDIRECT] = redirect_uri
+    return await _start(request, connect_gmail=connect_gmail)
+
+
 @router.get("/auth/google/callback")
 async def google_callback(request: Request, db: Session = Depends(get_db)):
+    connect_gmail = request.session.pop(_CONNECT_FLAG, None)
+    extension_redirect = request.session.pop(_EXTENSION_REDIRECT, None)
     try:
         token = await _google().authorize_access_token(request)
     except OAuthError as exc:
@@ -93,7 +131,7 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     auth_subject = f"google:{info['sub']}"
     session_token = await run_in_threadpool(login_user, db, auth_subject, info["email"])
 
-    if request.session.pop(_CONNECT_FLAG, None):
+    if connect_gmail:
         scopes = token.get("scope", "")
         if GMAIL_SCOPE not in scopes.split() or not token.get("refresh_token"):
             raise HTTPException(
@@ -103,13 +141,31 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         await run_in_threadpool(
             store_gmail_grant, db, auth_subject, info["email"], token["refresh_token"], scopes
         )
-        response = HTMLResponse(_CONNECTED_PAGE.format(email=html.escape(info["email"])))
-        _set_session_cookie(response, session_token)
-        return response
 
-    response = RedirectResponse(get_settings().dashboard_url, status_code=302)
+    if extension_redirect:
+        code = await run_in_threadpool(issue_extension_code, db, auth_subject)
+        return RedirectResponse(f"{extension_redirect}?code={code}", status_code=302)
+
+    if connect_gmail:
+        response = HTMLResponse(_CONNECTED_PAGE.format(email=html.escape(info["email"])))
+    else:
+        response = RedirectResponse(get_settings().dashboard_url, status_code=302)
     _set_session_cookie(response, session_token)
     return response
+
+
+class ExtensionTokenIn(BaseModel):
+    code: str = Field(min_length=20, max_length=200)
+
+
+@router.post("/auth/extension/token")
+def extension_token(body: ExtensionTokenIn, db: Session = Depends(get_db)):
+    """Exchange the one-time sign-in code for the extension's session token."""
+    result = exchange_extension_code(db, body.code)
+    if result is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")
+    token, email = result
+    return {"token": token, "email": email}
 
 
 class DevLoginIn(BaseModel):
@@ -140,9 +196,20 @@ def logout(
 
 
 @router.get("/me")
-def me(auth: AuthContext = Depends(get_auth)):
+def me(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)):
+    gmail_connected = db.scalar(
+        select(ConnectedAccount.id)
+        .where(
+            ConnectedAccount.workspace_id == auth.workspace_id,
+            ConnectedAccount.provider == "gmail",
+            ConnectedAccount.state == "active",
+            ConnectedAccount.refresh_token_encrypted.is_not(None),
+        )
+        .limit(1)
+    )
     return {
         "user_id": auth.user.id,
         "email": auth.user.email,
         "workspace_id": auth.workspace_id,
+        "gmail_connected": gmail_connected is not None,
     }

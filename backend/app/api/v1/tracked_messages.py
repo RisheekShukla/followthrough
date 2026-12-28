@@ -1,12 +1,12 @@
 import hashlib
 import json
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,7 +15,14 @@ from app.core.auth import AuthContext, get_auth
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import derive_token, encrypt_address, hash_address, hash_token
-from app.models import ConnectedAccount, Message, RecipientBinding, TrackedLink
+from app.models import (
+    ConnectedAccount,
+    EngagementEvent,
+    Message,
+    RecipientBinding,
+    TrackedLink,
+)
+from app.services.classification import LIKELY_AUTOMATED, SENDER_VIEW
 from app.services.links import link_rejection
 from app.services.messages import mark_cancelled, mark_sent
 from app.services.sent_copy import run_with_retries
@@ -64,6 +71,10 @@ class StatusIn(BaseModel):
     status: Literal["sent", "cancelled"]
     provider_message_id: str | None = Field(default=None, max_length=255)
     provider_thread_id: str | None = Field(default=None, max_length=255)
+
+
+class SenderViewIn(BaseModel):
+    tokens: list[str] = Field(min_length=1, max_length=50)
 
 
 class StatusOut(BaseModel):
@@ -233,3 +244,45 @@ def update_status(
         status_source=message.status_source,
         sent_at=message.sent_at,
     )
+
+
+@router.post("/sender-view")
+def sender_view(
+    body: SenderViewIn,
+    auth: AuthContext = Depends(get_auth),
+    db: Session = Depends(get_db),
+):
+    """The extension saw the sender looking at their own tracked message(s).
+
+    The pixel request and this report race each other, so both orders are handled: opens that
+    arrive in the next window are labelled as the sender's, and opens recorded in the window
+    just before are relabelled.
+    """
+    now = datetime.now(UTC)
+    window = timedelta(seconds=get_settings().sender_view_window_seconds)
+    hashes = [hash_token(token) for token in body.tokens if len(token) <= 128]
+    message_ids = db.scalars(
+        select(Message.id)
+        .join(RecipientBinding, RecipientBinding.message_id == Message.id)
+        .where(
+            Message.workspace_id == auth.workspace_id,
+            RecipientBinding.opaque_token_hash.in_(hashes),
+        )
+    ).all()
+    if message_ids:
+        db.execute(
+            update(Message)
+            .where(Message.id.in_(message_ids))
+            .values(sender_viewing_until=now + window)
+        )
+        db.execute(
+            update(EngagementEvent)
+            .where(
+                EngagementEvent.message_id.in_(message_ids),
+                EngagementEvent.event_type == "open",
+                EngagementEvent.occurred_at_utc >= now - window,
+            )
+            .values(classification=LIKELY_AUTOMATED, classification_reason=SENDER_VIEW)
+        )
+        db.commit()
+    return {"matched": len(message_ids)}
