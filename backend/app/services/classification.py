@@ -25,8 +25,10 @@ SENDER_VIEW = "sender_view"
 
 # A click this soon after an observed send is almost always a scanner detonating the link.
 CLICK_TOO_SOON_SECONDS = 10
-# An open this soon is suspicious but possible (recipient already in their inbox).
-OPEN_SOON_SECONDS = 3
+# Google fetches the image by itself 2-3 seconds after a message really leaves, and Gmail holds
+# a message for up to 30 seconds (Undo Send) after the click we record as "sent". An open inside
+# this window may be real (recipient already in their inbox) but cannot be told apart.
+OPEN_SOON_SECONDS = 60
 
 _APPLE_NETWORK = ipaddress.ip_network("17.0.0.0/8")
 
@@ -76,12 +78,14 @@ def _common_automation(signals: RequestSignals) -> tuple[str, str] | None:
 
 def classify_open(signals: RequestSignals) -> tuple[str, str]:
     agent = signals.user_agent.strip()
+    since = signals.seconds_since_sent
+    soon = since is not None and since < OPEN_SOON_SECONDS
 
     # Mail proxies that fetch when the recipient actually opens the message.
     if "GoogleImageProxy" in agent:
-        return OBSERVED, "gmail_image_proxy"
+        return (UNCERTAIN, "soon_after_send") if soon else (OBSERVED, "gmail_image_proxy")
     if "YahooMailProxy" in agent:
-        return OBSERVED, "yahoo_image_proxy"
+        return (UNCERTAIN, "soon_after_send") if soon else (OBSERVED, "yahoo_image_proxy")
 
     if automated := _common_automation(signals):
         return automated
@@ -89,8 +93,7 @@ def classify_open(signals: RequestSignals) -> tuple[str, str]:
     if agent == "Mozilla/5.0" or _is_apple_address(signals.client_ip):
         return LIKELY_AUTOMATED, "apple_mail_privacy_protection"
 
-    since = signals.seconds_since_sent
-    if since is not None and since < OPEN_SOON_SECONDS:
+    if soon:
         return UNCERTAIN, "soon_after_send"
     if _OUTLOOK_UA.search(agent):
         return OBSERVED, "outlook_client"

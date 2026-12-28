@@ -22,6 +22,9 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://mail:mail@db:5432/mail
       GOOGLE_CLIENT_SECRETS_FILE: /run/secrets/google_client.json
+      # Local development only: trust X-Forwarded-For so the tunnel passes on the real client
+      # address. Production sets this to the load balancer's address.
+      FORWARDED_ALLOW_IPS: "*"
     volumes:
       - ./backend:/app
       # GOOGLE_CLIENT_FILE is set in the repo-root .env (not committed).
@@ -31,6 +34,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Temporary public address for the local API, for testing with real Gmail:
+  #   docker compose --profile tunnel up -d tunnel
+  #   docker compose logs tunnel | grep trycloudflare
+  # The address changes on every start. See README "Testing with real Gmail".
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --url http://backend:8000
+    depends_on:
+      - backend
 
   # Builds and tests the Chrome extension. Run on demand:
   #   docker compose run --rm extension            (install, typecheck, test, build)

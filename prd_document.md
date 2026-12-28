@@ -34,7 +34,7 @@ Because Apple Mail Privacy Protection (MPP), Gmail's image proxy, and corporate 
 - **Failure-safe sending:** If the tracking API is unreachable or a user hits their monthly quota, ordinary untracked emails must still send normally without altering drafts or blocking delivery. Existing safe tracked links should keep resolving even after subscription downgrades.
 - **Data minimization by default:** Do not store full email bodies or attachments, do not collect GPS coordinates or device fingerprints, and do not persist raw IP addresses. IP address and user agent are used **in memory at request time** for scanner classification and coarse region; only the derived classification, reason and region are stored. Deeper features (e.g., AI context reading) stay optional/opt-in in later phases.
 - **No proxy bypassing:** Accept email client privacy protections, keep Google/Microsoft OAuth scopes minimal, and avoid spyware-like patterns that jeopardize store reviews. The one Gmail mailbox permission in P0 is the one needed for Sent-copy cleaning (Section 4.2); it is used for nothing else.
-- **Safe redirects only:** `GET /r/{opaque_token}` must only resolve registered, validated HTTPS destinations stored in the database—never accept arbitrary redirect URLs from request parameters.
+- **Safe redirects only:** `GET /r/{opaque_token}` must only resolve the exact web address (`http` or `https`) that the sender registered and the server validated and stored—never accept arbitrary redirect URLs from request parameters. The tracking link itself is always `https`.
 - **Redirector abuse controls:** The shared tracking domain must not become a phishing-laundering tool. See Section 5.
 - **Tenant isolation:** Every management API query must be scoped by authenticated workspace membership. Never expose email addresses, subjects, or recipient identity in public tracking URLs.
 
@@ -110,7 +110,7 @@ Quota is consumed when a message becomes `sent`, not when it is prepared. Metric
 
 ### Links that are never rewritten
 - Links whose visible text is itself a URL or domain (a mismatch between text and destination looks like phishing).
-- Non-HTTPS links, `mailto:`, `tel:` and anchors.
+- Anything that is not a web link: `mailto:`, `tel:`, anchors and other schemes. Both `http://` and `https://` links are tracked, and the reader is sent to the address exactly as written (no upgrade to `https`).
 - Unsubscribe links.
 - Links that appear to carry one-time or signed credentials (password resets, magic links, signed file or calendar URLs).
 - Links to destinations on the do-not-track list.
@@ -214,7 +214,7 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 8. **Patent check:** Mailsuite describes its Sent-copy pixel removal as patented. Decision: proceed for the private beta with our own implementation.
 9. **Open for discussion (starred):**
    - ★ **Links whose visible text is a web address stay untracked** (for example a link shown as `www.example.com`). Kept for now because a visible address that differs from the real destination looks like phishing to mail providers. Revisit with beta feedback.
-   - ★ **Plain `http://` links are not tracked.** Gmail's link dialog adds `http://` when the sender types an address without a scheme, so this affects ordinary use. Options: keep as is, or track them while still redirecting to the original `http://` address.
+   - **Decided 2026-12-28:** plain `http://` links are tracked and redirect to the original `http://` address, because Gmail's link dialog adds `http://` when the sender types an address without a scheme.
 
 ---
 

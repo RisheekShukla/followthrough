@@ -143,6 +143,22 @@ def test_redirect_goes_to_the_stored_destination_and_records_a_click(client, db,
     assert db.scalar(select(EngagementEvent.link_id)) == db.scalar(select(TrackedLink.id))
 
 
+def test_http_destination_is_redirected_to_exactly_as_registered(client, db, alice):
+    body = client.post(
+        "/v1/tracked-messages",
+        headers=alice,
+        json={
+            "idempotency_key": "draft-http-1",
+            "account_address": "alice@example.com",
+            "recipient_address": "recipient@example.org",
+            "links": [{"url": "http://www.example.org/old-site", "text": "our website"}],
+        },
+    ).json()
+    response = client.get(path(body["links"][0]["tracked_url"]), follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "http://www.example.org/old-site"  # not upgraded
+
+
 def test_redirect_cannot_be_steered_by_the_request(client, db, alice, tracked):
     """No open redirect: parameters and headers never change the destination."""
     mark_sent(client, alice, db, tracked)

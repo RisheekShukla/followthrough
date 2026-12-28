@@ -62,6 +62,24 @@ OPEN_FIXTURES = [
         "soon_after_send",
     ),
     (
+        "browser-like fetch after Gmail's Undo Send wait",
+        RequestSignals(user_agent=CHROME, seconds_since_sent=12.5),
+        "uncertain",
+        "soon_after_send",
+    ),
+    (
+        "Gmail proxy fetch inside the first minute",
+        RequestSignals(user_agent=GMAIL_PROXY, seconds_since_sent=35.0),
+        "uncertain",
+        "soon_after_send",
+    ),
+    (
+        "Gmail proxy fetch after the first minute",
+        RequestSignals(user_agent=GMAIL_PROXY, seconds_since_sent=61.0),
+        "observed",
+        "gmail_image_proxy",
+    ),
+    (
         "unknown client",
         RequestSignals(user_agent="SomeMailApp/3.1"),
         "uncertain",

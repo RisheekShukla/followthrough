@@ -52,6 +52,21 @@ After changing extension code, run the build again and press the reload arrow on
 
 To build against a different backend: `API_BASE=https://your-host docker compose run --rm extension`.
 
+## Testing with real Gmail (temporary public address)
+
+Gmail and recipients cannot reach `localhost`, so real opens and clicks need a public address.
+For local testing, a tunnel gives the API a temporary one. It changes every time the tunnel starts.
+
+1. In `backend/.env`, set `DEV_LOGIN_ENABLED=false`. The dev login must never be reachable publicly.
+2. Start the tunnel and read its address:
+   `docker compose --profile tunnel up -d tunnel` then `docker compose logs tunnel | grep trycloudflare`
+3. In `backend/.env`, set `PUBLIC_BASE_URL` to that address, then `docker compose up -d backend`.
+4. Rebuild the extension for it: `docker compose run --rm -e API_BASE=<address> extension`, then reload the extension.
+5. In Google Cloud, add `<address>/v1/auth/google/callback` to the OAuth client's redirect URIs (needed to sign in).
+
+Stop it with `docker compose --profile tunnel stop tunnel`. Tracked links and pixels made with
+an old address stop working once the address changes, so use this for tests only.
+
 ## Secrets
 
 `.env` files and `client_secret_*.json` are git-ignored. Never commit them.
