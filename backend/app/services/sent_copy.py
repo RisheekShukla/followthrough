@@ -32,7 +32,13 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.security import decrypt_address, derive_token
 from app.models import ConnectedAccount, Message, RecipientBinding, TrackedLink
-from app.services.gmail import GmailClient, GmailError, GmailNotConnected, client_for_account
+from app.services.gmail import (
+    GmailClient,
+    GmailError,
+    GmailNotConnected,
+    GmailNotFound,
+    client_for_account,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +174,14 @@ def clean_sent_copy(
         if resuming:
             # A previous attempt saved the clean copy but stopped before deleting the original.
             original_id, clean_id = message.provider_message_id, message.clean_copy_provider_id
-            raw, labels, thread_id = gmail.get_raw(original_id)
+            try:
+                raw, labels, thread_id = gmail.get_raw(original_id)
+            except GmailNotFound:
+                # Gmail reported an error on the earlier delete but carried it out anyway.
+                saved_labels, _ = gmail.get_labels(clean_id)
+                if "SENT" in saved_labels and "TRASH" not in saved_labels:
+                    return _set(db, message, "cleaned")
+                return _set(db, message, "failed", "original is gone and no clean copy is in Sent")
         else:
             recipient = decrypt_address(binding.recipient_address_encrypted)
             found = _find_original(gmail, recipient, pixel_token)

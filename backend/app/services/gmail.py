@@ -34,6 +34,10 @@ class GmailNotConnected(GmailError):
     pass
 
 
+class GmailNotFound(GmailError):
+    pass
+
+
 def _b64url_decode(data: str) -> bytes:
     return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
 
@@ -46,6 +50,8 @@ class GmailClient:
     def _call(self, method: str, url: str, **kwargs) -> dict:
         headers = {**self._headers, **kwargs.pop("headers", {})}
         response = self._http.request(method, url, headers=headers, **kwargs)
+        if response.status_code == 404:
+            raise GmailNotFound(f"Gmail {method} failed (404)")
         if response.status_code >= 400:
             raise GmailError(
                 f"Gmail {method} failed ({response.status_code}): {response.text[:300]}"

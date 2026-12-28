@@ -20,7 +20,13 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import hash_token
 from app.models import EngagementEvent, Message, RecipientBinding, TrackedLink
-from app.services.classification import RequestSignals, classify_click, classify_open
+from app.services.classification import (
+    LIKELY_AUTOMATED,
+    SENDER_VIEW,
+    RequestSignals,
+    classify_click,
+    classify_open,
+)
 from app.services.messages import mark_sent
 
 logger = logging.getLogger(__name__)
@@ -126,8 +132,11 @@ def open_pixel(token: str, request: Request, db: Session = Depends(get_db)):
             )
             now = datetime.now(UTC)
             if message is not None and _accepts_events(db, message, now):
-                signals = _signals(request, message, now)
-                _record(db, message, "open", "pixel", classify_open(signals), now)
+                if message.sender_viewing_until and message.sender_viewing_until > now:
+                    label = (LIKELY_AUTOMATED, SENDER_VIEW)
+                else:
+                    label = classify_open(_signals(request, message, now))
+                _record(db, message, "open", "pixel", label, now)
             db.commit()
     except Exception:
         logger.exception("open pixel: failed to record event")

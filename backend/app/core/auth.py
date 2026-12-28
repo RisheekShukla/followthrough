@@ -82,3 +82,56 @@ def login_user(db: Session, auth_subject: str, email: str, kind: str = "web") ->
     )
     db.commit()
     return token
+
+
+EXTENSION_CODE_TTL = timedelta(seconds=60)
+
+
+def _code_hash(code: str) -> str:
+    # A different hash input from session tokens, so a sign-in code can never be used as one.
+    return hash_token(f"extension-code:{code}")
+
+
+def issue_extension_code(db: Session, auth_subject: str) -> str:
+    """Create a single-use, 60-second code that the extension swaps for its session token."""
+    user = db.scalar(select(User).where(User.auth_subject == auth_subject))
+    code = new_session_token()
+    db.add(
+        AuthSession(
+            user_id=user.id,
+            token_hash=_code_hash(code),
+            kind="extension",
+            expires_at=datetime.now(UTC) + EXTENSION_CODE_TTL,
+        )
+    )
+    db.commit()
+    return code
+
+
+def exchange_extension_code(db: Session, code: str) -> tuple[str, str] | None:
+    """Return (session token, user email), or None if the code is unknown, used or expired."""
+    row = db.execute(
+        select(AuthSession, User)
+        .join(User, User.id == AuthSession.user_id)
+        .where(
+            AuthSession.token_hash == _code_hash(code),
+            AuthSession.revoked_at.is_(None),
+            AuthSession.expires_at > datetime.now(UTC),
+        )
+        .with_for_update(of=AuthSession)
+    ).first()
+    if row is None:
+        return None
+    pending, user = row
+    pending.revoked_at = datetime.now(UTC)
+    token = new_session_token()
+    db.add(
+        AuthSession(
+            user_id=user.id,
+            token_hash=hash_token(token),
+            kind="extension",
+            expires_at=datetime.now(UTC) + timedelta(hours=get_settings().session_ttl_hours),
+        )
+    )
+    db.commit()
+    return token, user.email

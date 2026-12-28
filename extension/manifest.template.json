@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Followthrough",
+  "version": "0.1.0",
+  "description": "See what happens after you send an email from Gmail.",
+  "permissions": ["storage", "identity"],
+  "host_permissions": ["__API_ORIGIN__/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://mail.google.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Followthrough" }
+}
