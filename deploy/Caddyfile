@@ -1,0 +1,28 @@
+# Two names on one server:
+#   TRACK_DOMAIN  the API, the tracking image and tracked links (what recipients' mail apps see)
+#   APP_DOMAIN    the dashboard
+# CADDY_TLS is empty in production (real certificates). A local rehearsal sets it to
+# "tls internal" so the stack can be started without a public domain.
+
+(common) {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}
+
+{$TRACK_DOMAIN} {
+	{$CADDY_TLS}
+	import common
+	reverse_proxy api:8000
+}
+
+{$APP_DOMAIN} {
+	{$CADDY_TLS}
+	import common
+	header X-Frame-Options "DENY"
+	reverse_proxy dashboard:3000
+}

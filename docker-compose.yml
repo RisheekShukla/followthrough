@@ -17,7 +17,9 @@ services:
 
   # Local development image (includes test tooling). Source is mounted for live edits.
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      target: dev
     env_file: ./backend/.env
     environment:
       DATABASE_URL: postgresql+psycopg://mail:mail@db:5432/mail

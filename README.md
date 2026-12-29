@@ -9,6 +9,7 @@ Product scope and rules: [prd_document.md](prd_document.md).
 | `backend/` | FastAPI API, SQLAlchemy models, Alembic migrations, tests |
 | `extension/` | Gmail Chrome extension (Manifest V3, TypeScript) |
 | `dashboard/` | Next.js dashboard: overview, message list, message timeline |
+| `deploy/` | Production deployment: compose file, HTTPS proxy, backups, [go-live checklist](deploy/GO_LIVE.md) |
 
 ## Local setup
 
@@ -41,6 +42,7 @@ docker compose run --rm backend python -m scripts.set_tracking --email user@exam
 
 Limits and the destination block list are settings: `FREE_MONTHLY_LIMIT` (100), `PRO_MONTHLY_LIMIT`,
 `HOURLY_SEND_LIMIT` (20) and `BLOCKED_LINK_DOMAINS` (a JSON list such as `["bad.example"]`).
+Setting `SAFE_BROWSING_API_KEY` turns on the Google Safe Browsing check for link destinations.
 
 On Git Bash for Windows, prefix these with `MSYS_NO_PATHCONV=1`.
 
