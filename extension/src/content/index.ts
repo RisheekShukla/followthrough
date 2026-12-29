@@ -185,10 +185,13 @@ function describeToggle(compose: Compose, state: ComposeState): void {
     const reason = eligibility(getRecipients(compose), getAccountAddress(document));
     if (reason) blocked = INELIGIBLE_REASON[reason];
   }
-  if (!blocked && state.refused) blocked = REFUSAL_TEXT[state.refused.code] ?? null;
+  // A refusal changes the visible label, not only the tooltip: the sender should not have to
+  // hover to find out that this email will go untracked.
+  const refused = !blocked && state.refused ? (REFUSAL_TEXT[state.refused.code] ?? null) : null;
+  blocked = blocked ?? refused;
   toggle.setAttribute("aria-checked", String(state.trackingOn));
   toggle.dataset.ftBlocked = String(state.trackingOn && blocked !== null);
-  toggle.textContent = state.trackingOn ? "Tracking on" : "Tracking off";
+  toggle.textContent = !state.trackingOn ? "Tracking off" : refused ? "Not tracked" : "Tracking on";
   toggle.title = state.trackingOn ? (blocked ?? "This email will be tracked") : "This email will not be tracked";
 }
 
@@ -222,7 +225,13 @@ function setUp(compose: Compose): void {
   toggle.addEventListener("keydown", (event) => {
     if (event.key === " " || event.key === "Enter") flip(event);
   });
-  toggle.addEventListener("mouseenter", () => describeToggle(compose, state));
+  toggle.addEventListener("mouseenter", () => {
+    prefetch(compose, state);
+    describeToggle(compose, state);
+  });
+  // Ask early, when the sender moves on to writing the message, so a refusal (do-not-track
+  // list, limit reached) is on the toggle long before Send is pressed.
+  compose.body.addEventListener("focusin", () => prefetch(compose, state));
   compose.sendButton.parentElement?.insertAdjacentElement("afterend", toggle);
   describeToggle(compose, state);
 
