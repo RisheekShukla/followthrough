@@ -44,7 +44,7 @@ export default async function OverviewPage({
           {PERIODS.map((period) => (
             <Link
               key={period}
-              href={period === 30 ? "/" : `/?days=${period}`}
+              href={period === 30 ? "/dashboard" : `/dashboard?days=${period}`}
               aria-current={period === days ? "true" : undefined}
               className={`rounded px-2.5 py-1 ${
                 period === days ? "bg-ink text-white" : "text-muted hover:text-ink"
@@ -87,7 +87,7 @@ export default async function OverviewPage({
                 return (
                   <li key={state}>
                     <Link
-                      href={`/messages?state=${state}`}
+                      href={`/dashboard/messages?state=${state}`}
                       className="grid gap-x-4 gap-y-1 px-4 py-3 hover:bg-paper sm:grid-cols-[13rem_minmax(0,1fr)_5rem]"
                     >
                       <span className="font-medium">{STATE_INFO[state].label}</span>
@@ -132,7 +132,7 @@ export default async function OverviewPage({
               {overview.follow_ups_due} due now
             </span>{" "}
             · {overview.follow_ups_upcoming} coming up ·{" "}
-            <Link href="/messages?follow_up=1" className="text-accent underline">
+            <Link href="/dashboard/messages?follow_up=1" className="text-accent underline">
               See them
             </Link>
           </p>
@@ -145,7 +145,7 @@ export default async function OverviewPage({
             <h2 id="recent-heading" className="font-semibold">
               Latest emails
             </h2>
-            <Link href="/messages" className="text-sm text-accent underline">
+            <Link href="/dashboard/messages" className="text-sm text-accent underline">
               All {recent.total}
             </Link>
           </div>

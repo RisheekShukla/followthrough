@@ -1,5 +1,6 @@
 from app.models.base import Base
 from app.models.billing import Subscription, Usage
+from app.models.marketing import BetaSignup
 from app.models.tenancy import (
     AuditLog,
     AuthSession,
@@ -22,6 +23,7 @@ __all__ = [
     "AuditLog",
     "AuthSession",
     "Base",
+    "BetaSignup",
     "ConnectedAccount",
     "EngagementEvent",
     "Message",

@@ -48,6 +48,18 @@ services:
     depends_on:
       - backend
 
+  # Temporary public address for the website, to show the public pages to someone:
+  #   docker compose --profile dashboard --profile site-tunnel up -d site-tunnel
+  #   docker compose logs site-tunnel | grep trycloudflare
+  # For looking only: this is the development server, and Google sign-in does not work
+  # through this address.
+  site-tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["site-tunnel"]
+    command: tunnel --no-autoupdate --url http://dashboard:3000
+    depends_on:
+      - dashboard
+
   # Builds and tests the Chrome extension. Run on demand:
   #   docker compose run --rm extension            (install, typecheck, test, build)
   # API_BASE picks the backend the built extension talks to.
@@ -72,6 +84,7 @@ services:
     environment:
       API_INTERNAL_URL: http://backend:8000
       API_PUBLIC_URL: ${API_BASE:-http://localhost:8000}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
       NEXT_TELEMETRY_DISABLED: "1"
       WATCHPACK_POLLING: "true"
     volumes:

@@ -13,6 +13,7 @@ os.environ["DEV_LOGIN_ENABLED"] = "true"
 os.environ["SENT_COPY_CLEANING_ENABLED"] = "false"  # no background Gmail calls in tests
 os.environ["PUBLIC_BASE_URL"] = "http://localhost:8000"  # not whatever the developer's .env says
 os.environ["SWEEP_INTERVAL_SECONDS"] = "0"  # tests call the sweep themselves
+os.environ["SAFE_BROWSING_API_KEY"] = ""  # never call Google from tests, whatever .env says
 os.environ.setdefault("SECRET_KEY", "test-secret-key-" + "x" * 32)
 os.environ.setdefault("TOKEN_KEY", "test-token-key-" + "x" * 32)
 os.environ.setdefault("RECIPIENT_HMAC_KEY", "test-hmac-key-" + "x" * 32)

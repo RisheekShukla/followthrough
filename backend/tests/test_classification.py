@@ -103,6 +103,32 @@ CLICK_FIXTURES = [
         "browser_navigation",
     ),
     (
+        "real browser navigation from a home or office network",
+        RequestSignals(
+            user_agent=CHROME, client_ip="27.107.53.86", seconds_since_sent=600, **NAVIGATION
+        ),
+        "observed",
+        "browser_navigation",
+    ),
+    (
+        # Seen in a real test: Microsoft's mail security opened the link in a full browser,
+        # 139 seconds after the send, from an Azure address.
+        "full browser from a cloud data centre",
+        RequestSignals(
+            user_agent=CHROME, client_ip="74.224.61.11", seconds_since_sent=139, **NAVIGATION
+        ),
+        "uncertain",
+        "cloud_network",
+    ),
+    (
+        "same, arriving as an IPv4-mapped IPv6 address",
+        RequestSignals(
+            user_agent=CHROME, client_ip="::ffff:74.224.61.11", seconds_since_sent=139, **NAVIGATION
+        ),
+        "uncertain",
+        "cloud_network",
+    ),
+    (
         "navigation with unknown send time",
         RequestSignals(user_agent=CHROME, **NAVIGATION),
         "observed",
@@ -182,3 +208,18 @@ def test_scanner_fixtures_are_never_labelled_human():
         signals = RequestSignals(user_agent=agent, **NAVIGATION)
         assert classify_click(signals)[0] == "likely_automated", agent
         assert classify_open(signals)[0] == "likely_automated", agent
+
+
+def test_cloud_address_lookup_handles_edges():
+    from app.services.cloud_networks import _ranges, is_cloud_address
+
+    assert not is_cloud_address(None)
+    assert not is_cloud_address("")
+    assert not is_cloud_address("not an address")
+    assert not is_cloud_address("127.0.0.1")
+    assert not is_cloud_address("::1")
+    # Every range in the data file contains its own first and last address.
+    for starts, ends in _ranges().values():
+        assert len(starts) == len(ends) > 100
+        assert starts == sorted(starts)
+        assert all(start <= end for start, end in zip(starts, ends, strict=True))

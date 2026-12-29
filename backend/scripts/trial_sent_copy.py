@@ -88,7 +88,9 @@ def main() -> int:
         mail.add_alternative(
             '<div dir="ltr">This is a test email.<br><br>'
             f'<a href="{tracked_url}">Test link</a>'
-            f'<img src="{pixel_url}" width="1" height="1" alt="" style="display:none"></div>',
+            # The same image the extension adds: some mail apps skip a fully hidden one.
+            f'<img src="{pixel_url}" width="1" height="1" alt=""'
+            ' style="border:0;width:1px;height:1px"></div>',
             subtype="html",
         )
         sent_id, thread_id = gmail.send(mail.as_bytes(policy=policy.SMTP))

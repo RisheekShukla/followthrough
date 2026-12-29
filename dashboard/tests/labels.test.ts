@@ -27,6 +27,7 @@ const BACKEND_REASONS = [
   "outlook_client",
   "yahoo_image_proxy",
   "no_navigation_metadata",
+  "cloud_network",
   "soon_after_send",
   "unrecognised_client",
   "sender_view",
