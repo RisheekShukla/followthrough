@@ -29,7 +29,18 @@ docker compose run --rm backend ruff check .              # lint
 docker compose run --rm backend ruff format .             # format
 docker compose run --rm backend alembic revision --autogenerate -m "describe change"
 docker compose run --rm backend alembic upgrade head
+docker compose run --rm backend python -m scripts.sweep   # housekeeping, once (it also runs every 5 minutes)
 ```
+
+Abuse off switch for one account (stops new tracking, pauses its links, pixels record nothing):
+
+```sh
+docker compose run --rm backend python -m scripts.set_tracking --email user@example.com --off "reason"
+docker compose run --rm backend python -m scripts.set_tracking --email user@example.com --on
+```
+
+Limits and the destination block list are settings: `FREE_MONTHLY_LIMIT` (100), `PRO_MONTHLY_LIMIT`,
+`HOURLY_SEND_LIMIT` (20) and `BLOCKED_LINK_DOMAINS` (a JSON list such as `["bad.example"]`).
 
 On Git Bash for Windows, prefix these with `MSYS_NO_PATHCONV=1`.
 

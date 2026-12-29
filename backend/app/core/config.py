@@ -41,6 +41,23 @@ class Settings(BaseSettings):
     # window has passed, so the job retries at these delays (seconds after the send is seen).
     sent_copy_cleaning_enabled: bool = True
     sent_copy_retry_delays: list[int] = [8, 20, 45, 120]
+    # A cleaning job still unfinished after this long is given up on and marked failed.
+    sent_copy_give_up_hours: int = 24
+
+    # Plan limits (PRD 6). Tracked sends per calendar month; past the limit emails go out
+    # untracked. The hourly limit applies to every plan and is an abuse control, not a quota.
+    free_monthly_limit: int = 100
+    pro_monthly_limit: int = 5000
+    hourly_send_limit: int = 20
+    # Link destinations that are never tracked or redirected to (a domain covers its subdomains).
+    blocked_link_domains: list[str] = []
+
+    # Housekeeping (see app.services.maintenance). 0 turns the in-process timer off; the same
+    # work can then be run from cron with `python -m scripts.sweep`.
+    sweep_interval_seconds: int = 300
+    # A draft registered but never seen sent, and with no recipient activity, after this long.
+    prepared_retention_days: int = 30
+    cancelled_retention_days: int = 7
 
     @model_validator(mode="after")
     def _validate(self) -> "Settings":

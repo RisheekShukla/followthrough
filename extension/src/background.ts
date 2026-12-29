@@ -3,7 +3,7 @@
  * It holds the session token, so the token never enters Gmail's page.
  */
 import { API_BASE, REGISTER_TIMEOUT_MS } from "./config";
-import type { RegisterResult, Reply, Request, SessionState } from "./messages";
+import { refusalError, type RegisterResult, type Reply, type Request, type SessionState } from "./messages";
 
 interface Stored {
   token?: string;
@@ -27,6 +27,11 @@ async function api<T>(path: string, init: RequestInit, timeoutMs: number): Promi
       },
     });
     if (response.status === 401) await chrome.storage.local.remove(["token", "email"]);
+    if (response.status === 403) {
+      // A deliberate "do not track this one", with the reason for the sender.
+      const body = (await response.json().catch(() => null)) as { detail?: { code?: string } } | null;
+      if (body?.detail?.code) throw refusalError(body.detail.code);
+    }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return (await response.json()) as T;
   } finally {
