@@ -1,11 +1,14 @@
 """Which links may be rewritten for tracking (PRD section 5).
 
 Rules are deliberately conservative: when in doubt a link is left untouched, which only costs
-a click signal. Destination reputation checks and the do-not-track list arrive on Day 6.
+a click signal.
 """
 
+import ipaddress
 import re
 from urllib.parse import parse_qsl, urlsplit
+
+from app.core.config import get_settings
 
 MAX_URL_LENGTH = 2048
 
@@ -34,6 +37,39 @@ _JWT = re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.")
 _LONG_OPAQUE_VALUE = re.compile(r"^[A-Za-z0-9_\-+/=.%]{64,}$")
 
 
+_LOCAL_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home", ".corp", ".test")
+
+
+def _host_rejection(host: str) -> str | None:
+    """Destinations our redirect must never point at, whoever registered them.
+
+    A redirect through our domain to a raw IP address or an internal name is what phishing and
+    probing look like, and no ordinary business email needs one.
+    """
+    host = host.lower().rstrip(".")
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return "not_a_public_site"
+    except ValueError:
+        pass
+    if "." not in host or host == "localhost" or host.endswith(_LOCAL_SUFFIXES):
+        return "not_a_public_site"
+    for blocked in get_settings().blocked_link_domains:
+        blocked = blocked.lower().strip(".")
+        if blocked and (host == blocked or host.endswith(f".{blocked}")):
+            return "blocked_destination"
+    return None
+
+
+def destination_rejection(url: str) -> str | None:
+    """Re-check a stored destination at click time: the block list can grow after registration."""
+    try:
+        host = urlsplit(url).hostname
+    except ValueError:
+        return "invalid_url"
+    return _host_rejection(host) if host else "invalid_url"
+
+
 def link_rejection(url: str, text: str | None = None) -> str | None:
     """Return why a link must not be tracked, or None if it is eligible."""
     if len(url) > MAX_URL_LENGTH:
@@ -51,6 +87,8 @@ def link_rejection(url: str, text: str | None = None) -> str | None:
         return "invalid_url"
     if parts.username or parts.password:
         return "embedded_credentials"
+    if reason := _host_rejection(host):
+        return reason
 
     if text is not None and _TEXT_IS_URL.match(text.strip()):
         return "text_is_url"

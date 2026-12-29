@@ -164,3 +164,23 @@ def client_for_account(account: ConnectedAccount, http: httpx.Client | None = No
         # Typically `invalid_grant`: access was revoked, or the 7-day testing-mode limit passed.
         raise GmailNotConnected(f"Gmail access needs reconnecting ({response.status_code})")
     return GmailClient(response.json()["access_token"], http)
+
+
+REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+
+
+def revoke_grant(account: ConnectedAccount, http: httpx.Client | None = None) -> bool:
+    """Ask Google to cancel the stored grant. Returns False if Google could not be reached.
+
+    Callers forget the stored token whatever the answer: a token Google already considers
+    invalid (400) is as good as revoked, and one we could not revoke must still not be kept.
+    """
+    if account.refresh_token_encrypted is None:
+        return True
+    try:
+        response = (http or httpx.Client(timeout=15)).post(
+            REVOKE_URL, data={"token": decrypt_secret(account.refresh_token_encrypted)}
+        )
+    except httpx.HTTPError:
+        return False
+    return response.status_code in (200, 400)

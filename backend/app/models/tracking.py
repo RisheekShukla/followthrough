@@ -166,5 +166,7 @@ class Suppression(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     workspace_id: Mapped[uuid.UUID] = _workspace_fk()
     address_hash: Mapped[str | None]
+    # Lets the owner read their own list back; matching uses the hash.
+    address_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
     domain: Mapped[str | None]
     created_at: Mapped[datetime] = created_at()

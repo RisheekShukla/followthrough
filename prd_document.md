@@ -5,7 +5,7 @@
 **Working model:** Risheek (decisions) + Architecture/Review + Claude (implementation & testing)  
 **Market:** India-first, globally extensible  
 **Delivery target:** 7-day functional private-beta MVP sprint, Gmail only (public release is a separate milestone)  
-**Status:** v2.2 approved on 2026-12-27 (v2.1 plus Sent-copy cleaning in the beta); Days 1–5 built  
+**Status:** v2.2 approved on 2026-12-27 (v2.1 plus Sent-copy cleaning in the beta); Days 1–5 and Day 6 part 1 built  
 
 ---
 
@@ -130,7 +130,7 @@ Stored destinations are full URLs and may contain personal data in query strings
 
 | Tier | India | International | Intended Entitlement |
 |---|---:|---:|---|
-| **Free** | ₹0 | $0 | 200 tracked sends/month; basic open signals; small link quota; 7-day event history |
+| **Free** | ₹0 | $0 | 100 tracked sends/month; basic open signals; small link quota; 7-day event history |
 | **Pro** | ₹299/mo | $4.99/mo | 5,000 tracked sends/month; full open & link analytics; 90-day history; CSV; future reply & doc viewer features |
 | **Business** *(Later)* | ₹799/user/mo | $12.99/user/mo | Team workspaces, custom domains, campaigns, API/webhooks |
 
@@ -168,8 +168,10 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 | `PUT /v1/messages/{id}/reminder` | App session | Set, complete or remove the follow-up reminder (shown in the dashboard; no notification in the beta) |
 | `POST /v1/messages/{id}/events/{event_id}/mine` | App session | "That was me": stop one open or click from counting |
 | `POST /v1/auth/web/token` | One-time code | Dashboard sign-in: swap the code from Google sign-in for a session token |
-| `GET/PUT /v1/suppressions` | App session | Manage the do-not-track list |
-| `DELETE /v1/account` | App session | Account disconnect & deletion workflow |
+| `GET/POST /v1/suppressions`, `DELETE /v1/suppressions/{id}` | App session | Manage the do-not-track list (an address, or a domain with its subdomains) |
+| `GET /v1/account` | App session | Plan, tracked sends used this month and the limit, Gmail connection |
+| `POST /v1/account/gmail/disconnect` | App session | Revoke Gmail access at Google and forget the stored token |
+| `DELETE /v1/account` | App session | Permanently delete the user, workspace and all tracked data (needs `{"confirm": "DELETE"}`) |
 | `POST /v1/billing/webhook` *(P1)* | Verified signature | Idempotent subscription state updates |
 
 ### Core Data Model Entities
@@ -227,6 +229,11 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 
 12. **Only `observed` events count** (2026-12-28, built on Day 5). States and overview numbers use events classified `observed`. `uncertain` and `likely_automated` events stay visible in the timeline, labelled as not counted. Reason: after the 60-second rule, counting `uncertain` opens would mark almost every Gmail send as "opened". A manual outcome of replied, meeting booked, won or lost counts as engagement.
 13. **Reminders have no notifications in the beta** (approved 2026-12-28). They appear as a follow-up list in the dashboard only.
+14. **Limits** (approved 2026-12-29). Free plan: 100 tracked sends per calendar month. Every plan: 20 tracked sends per hour, as an abuse control. Past a limit the email is sent untracked and the extension says why; drafts already accepted keep working, and Undo Send returns the send.
+15. **Account deletion is immediate and permanent** in the beta, with no recovery period (approved 2026-12-29). Only a record that a deletion happened is kept, with no personal data.
+16. **Day 6 is built in two parts** (2026-12-29). Part 1, needing no domain, is built: do-not-track list, limits, abuse controls, disconnect and delete, housekeeping. Part 2 waits for our own domain: hosting, monitoring, restricting the API to our extension, and the inbox-versus-spam test.
+    - **Abuse controls as built:** links to raw IP addresses or internal names are never tracked; a configurable block list of destinations is checked at registration and again at click time; an off switch per account stops new tracking, pauses its links on a neutral page and stops its pixels recording. The off switch is a command-line tool for now.
+    - **Not built yet:** checking destinations against an outside reputation service. The block list is maintained by hand.
 
 ---
 

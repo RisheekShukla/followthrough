@@ -23,6 +23,7 @@ from app.models import (
     TrackedLink,
 )
 from app.services.classification import LIKELY_AUTOMATED, SENDER_VIEW
+from app.services.limits import REFUSAL_MESSAGES, tracking_refusal
 from app.services.links import link_rejection
 from app.services.messages import mark_cancelled, mark_sent
 from app.services.sent_copy import run_with_retries
@@ -143,6 +144,14 @@ def register_message(
     if existing is not None:
         response.status_code = status.HTTP_200_OK
         return _replay(db, existing, body, fingerprint)
+
+    # Checked only for a new registration: a draft already accepted keeps its answer.
+    if refusal := tracking_refusal(db, auth.workspace_id, body.recipient_address):
+        # 403 with a code the extension shows to the sender. The email itself is never blocked.
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            {"code": refusal, "message": REFUSAL_MESSAGES[refusal]},
+        )
 
     account_address = body.account_address.lower()
     db.execute(

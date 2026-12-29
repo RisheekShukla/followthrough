@@ -29,6 +29,10 @@ class Workspace(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     name: Mapped[str]
+    # Abuse off switch (PRD 5). While set, nothing new is tracked for this workspace, its
+    # tracked links stop redirecting and its pixels record nothing.
+    tracking_disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    tracking_disabled_reason: Mapped[str | None]
     created_at: Mapped[datetime] = created_at()
 
 

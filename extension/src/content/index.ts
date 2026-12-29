@@ -14,7 +14,15 @@
  *      click, the next real click goes straight through.
  */
 import { REGISTER_TIMEOUT_MS } from "../config";
-import { ask, type RegisterPayload, type RegisterResult, type SessionState } from "../messages";
+import {
+  ask,
+  REFUSAL_TEXT,
+  refusalCode,
+  type RegisterPayload,
+  type RegisterResult,
+  type Reply,
+  type SessionState,
+} from "../messages";
 import {
   clickSend,
   findComposes,
@@ -53,6 +61,8 @@ interface ComposeState {
   gestureHandled: boolean;
   prepared: { signature: string; result: RegisterResult } | null;
   preparing: string | null;
+  /** The server declined to track the draft with this signature, and why. */
+  refused: { signature: string; code: string } | null;
   /** The registration applied to the body right now, awaiting confirmation that it was sent. */
   pendingId: string | null;
   /** When tracking was last applied to the body; the draft must not be re-read right after. */
@@ -116,14 +126,44 @@ function prefetch(compose: Compose, state: ComposeState): void {
   // that was applied a few milliseconds earlier, just before Gmail reads the body.
   if (state.gestureHandled || Date.now() - state.appliedAt < SETTLE_MS) return;
   const draft = readDraft(compose, state);
-  if (!draft || state.prepared?.signature === draft.signature || state.preparing === draft.signature) {
+  if (
+    !draft ||
+    state.prepared?.signature === draft.signature ||
+    state.preparing === draft.signature ||
+    state.refused?.signature === draft.signature
+  ) {
     return;
   }
   state.preparing = draft.signature;
   void ask<RegisterResult>({ type: "register", payload: draft.payload }).then((reply) => {
     if (state.preparing === draft.signature) state.preparing = null;
-    if (reply.ok) state.prepared = { signature: draft.signature, result: reply.value };
+    noteRefusal(compose, state, draft.signature, reply);
+    if (!reply.ok) return;
+    dropPrepared(state);
+    state.prepared = { signature: draft.signature, result: reply.value };
   });
+}
+
+/** Remember (or clear) why the server will not track this draft, and show it on the toggle. */
+function noteRefusal(
+  compose: Compose,
+  state: ComposeState,
+  signature: string,
+  reply: Reply<RegisterResult>,
+): void {
+  const code = reply.ok ? null : refusalCode(reply.error);
+  state.refused = code ? { signature, code } : null;
+  describeToggle(compose, state);
+}
+
+/**
+ * A registration that was prepared but never put into the email (the draft changed before it
+ * was sent). Tell the server, so it does not keep a record for an email that never existed.
+ */
+function dropPrepared(state: ComposeState): void {
+  const stale = state.prepared;
+  state.prepared = null;
+  if (stale) void ask({ type: "status", messageId: stale.result.message_id, status: "cancelled" });
 }
 
 function apply(compose: Compose, state: ComposeState, draft: Draft, result: RegisterResult): void {
@@ -145,9 +185,13 @@ function describeToggle(compose: Compose, state: ComposeState): void {
     const reason = eligibility(getRecipients(compose), getAccountAddress(document));
     if (reason) blocked = INELIGIBLE_REASON[reason];
   }
+  // A refusal changes the visible label, not only the tooltip: the sender should not have to
+  // hover to find out that this email will go untracked.
+  const refused = !blocked && state.refused ? (REFUSAL_TEXT[state.refused.code] ?? null) : null;
+  blocked = blocked ?? refused;
   toggle.setAttribute("aria-checked", String(state.trackingOn));
   toggle.dataset.ftBlocked = String(state.trackingOn && blocked !== null);
-  toggle.textContent = state.trackingOn ? "Tracking on" : "Tracking off";
+  toggle.textContent = !state.trackingOn ? "Tracking off" : refused ? "Not tracked" : "Tracking on";
   toggle.title = state.trackingOn ? (blocked ?? "This email will be tracked") : "This email will not be tracked";
 }
 
@@ -163,6 +207,7 @@ function setUp(compose: Compose): void {
     gestureHandled: false,
     prepared: null,
     preparing: null,
+    refused: null,
     pendingId: null,
     appliedAt: 0,
     originals: {},
@@ -180,7 +225,13 @@ function setUp(compose: Compose): void {
   toggle.addEventListener("keydown", (event) => {
     if (event.key === " " || event.key === "Enter") flip(event);
   });
-  toggle.addEventListener("mouseenter", () => describeToggle(compose, state));
+  toggle.addEventListener("mouseenter", () => {
+    prefetch(compose, state);
+    describeToggle(compose, state);
+  });
+  // Ask early, when the sender moves on to writing the message, so a refusal (do-not-track
+  // list, limit reached) is on the toggle long before Send is pressed.
+  compose.body.addEventListener("focusin", () => prefetch(compose, state));
   compose.sendButton.parentElement?.insertAdjacentElement("afterend", toggle);
   describeToggle(compose, state);
 
@@ -265,7 +316,11 @@ async function registerThenReplay(compose: Compose, state: ComposeState): Promis
         ask<RegisterResult>({ type: "register", payload: draft.payload }),
         REGISTER_TIMEOUT_MS + 500,
       );
-      if (reply.ok) apply(compose, state, draft, reply.value);
+      noteRefusal(compose, state, draft.signature, reply);
+      if (reply.ok) {
+        dropPrepared(state); // an earlier answer for a draft that has since changed
+        apply(compose, state, draft, reply.value);
+      }
     }
   } catch {
     // Timeout or error: make sure nothing half-applied is left, then send untracked.

@@ -73,3 +73,18 @@ export async function apiGet<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error(`API ${response.status} for ${path}`);
   return (await response.json()) as T;
 }
+
+export type Account = {
+  email: string;
+  plan: string;
+  usage: { used: number; limit: number; period_start: string };
+  tracking_disabled: boolean;
+  gmail: { address: string; connected: boolean }[];
+};
+
+export type Suppression = {
+  id: string;
+  kind: "address" | "domain";
+  value: string;
+  created_at: string;
+};

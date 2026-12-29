@@ -18,6 +18,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <nav aria-label="Main" className="flex gap-1 text-sm">
             <NavLink href="/">Overview</NavLink>
             <NavLink href="/messages">Messages</NavLink>
+            <NavLink href="/settings">Settings</NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm text-muted">
             <span className="max-w-[14rem] truncate">{me.email}</span>

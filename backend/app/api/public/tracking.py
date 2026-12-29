@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import hash_token
-from app.models import EngagementEvent, Message, RecipientBinding, TrackedLink
+from app.models import EngagementEvent, Message, RecipientBinding, TrackedLink, Workspace
 from app.services.classification import (
     LIKELY_AUTOMATED,
     SENDER_VIEW,
@@ -27,6 +27,7 @@ from app.services.classification import (
     classify_click,
     classify_open,
 )
+from app.services.links import destination_rejection
 from app.services.messages import mark_sent
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,15 @@ def _signals(request: Request, message: Message, now: datetime) -> RequestSignal
         sec_fetch_user=headers.get("sec-fetch-user"),
         purpose=headers.get("sec-purpose") or headers.get("purpose") or headers.get("x-moz"),
         seconds_since_sent=since,
+    )
+
+
+def _tracking_disabled(db: Session, message: Message) -> bool:
+    return (
+        db.scalar(
+            select(Workspace.tracking_disabled_at).where(Workspace.id == message.workspace_id)
+        )
+        is not None
     )
 
 
@@ -131,7 +141,11 @@ def open_pixel(token: str, request: Request, db: Session = Depends(get_db)):
                 .with_for_update(of=Message)
             )
             now = datetime.now(UTC)
-            if message is not None and _accepts_events(db, message, now):
+            if (
+                message is not None
+                and not _tracking_disabled(db, message)
+                and _accepts_events(db, message, now)
+            ):
                 if message.sender_viewing_until and message.sender_viewing_until > now:
                     label = (LIKELY_AUTOMATED, SENDER_VIEW)
                 else:
@@ -153,8 +167,9 @@ def link_redirect(token: str, request: Request, db: Session = Depends(get_db)):
         return _unavailable(404)
     try:
         row = db.execute(
-            select(TrackedLink, Message)
+            select(TrackedLink, Message, Workspace.tracking_disabled_at)
             .join(Message, Message.id == TrackedLink.message_id)
+            .join(Workspace, Workspace.id == Message.workspace_id)
             .where(TrackedLink.token_hash == hash_token(token))
         ).first()
     except Exception:
@@ -167,10 +182,12 @@ def link_redirect(token: str, request: Request, db: Session = Depends(get_db)):
 
     if row is None:
         return _unavailable(404)
-    link, message = row
-    if not link.enabled:
-        return _unavailable(410)
+    link, message, switched_off = row
     destination = link.validated_destination
+    # Abuse controls (PRD 5): a disabled link, a switched-off account or a destination that has
+    # since been blocked all end at the same neutral page, and nothing is recorded.
+    if not link.enabled or switched_off or destination_rejection(destination):
+        return _unavailable(410)
 
     # HEAD requests come from scanners and link checkers; resolve them without recording.
     if request.method == "GET":
