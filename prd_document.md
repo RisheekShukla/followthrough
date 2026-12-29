@@ -5,7 +5,7 @@
 **Working model:** Risheek (decisions) + Architecture/Review + Claude (implementation & testing)  
 **Market:** India-first, globally extensible  
 **Delivery target:** 7-day functional private-beta MVP sprint, Gmail only (public release is a separate milestone)  
-**Status:** v2.2 approved on 2026-12-27 (v2.1 plus Sent-copy cleaning in the beta); Days 1–5 and Day 6 part 1 built  
+**Status:** v2.2 approved on 2026-12-27 (v2.1 plus Sent-copy cleaning in the beta); Days 1–5 and Day 6 part 1 built; public website (landing, pricing in US dollars, beta sign-up) built  
 
 ---
 

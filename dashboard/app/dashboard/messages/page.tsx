@@ -12,7 +12,7 @@ function href(params: { state?: string; followUp?: boolean; page?: number }): st
   if (params.followUp) query.set("follow_up", "1");
   if (params.page && params.page > 1) query.set("page", String(params.page));
   const text = query.toString();
-  return text ? `/messages?${text}` : "/messages";
+  return text ? `/dashboard/messages?${text}` : "/dashboard/messages";
 }
 
 function Chip({ to, active, label }: { to: string; active: boolean; label: string }) {
@@ -54,7 +54,7 @@ export default async function MessagesPage({
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Messages</h1>
       <nav aria-label="Filter" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        <Chip to="/messages" active={!state && !followUp} label="All" />
+        <Chip to="/dashboard/messages" active={!state && !followUp} label="All" />
         {STATES.map((name) => (
           <Chip
             key={name}
@@ -73,7 +73,7 @@ export default async function MessagesPage({
           </p>
           <p className="mt-1 text-sm text-muted">
             {state || followUp ? (
-              <Link href="/messages" className="text-accent underline">
+              <Link href="/dashboard/messages" className="text-accent underline">
                 Show all emails
               </Link>
             ) : (

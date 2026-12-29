@@ -34,5 +34,5 @@ export async function GET(request: NextRequest): Promise<Response> {
     path: "/",
     maxAge: FOURTEEN_DAYS,
   });
-  return go("/");
+  return go("/dashboard");
 }

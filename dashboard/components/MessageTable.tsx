@@ -23,7 +23,7 @@ export function MessageTable({ messages }: { messages: Message[] }) {
       {messages.map((message) => (
         <li key={message.id}>
           <Link
-            href={`/messages/${message.id}`}
+            href={`/dashboard/messages/${message.id}`}
             className="grid gap-x-4 gap-y-1 px-4 py-3 hover:bg-paper sm:grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.6fr)_9rem_11rem_9rem]"
           >
             <span className="min-w-0">

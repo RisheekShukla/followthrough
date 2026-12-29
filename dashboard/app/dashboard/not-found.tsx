@@ -6,7 +6,7 @@ export default function NotFoundPage() {
       <p className="font-medium">We could not find that email</p>
       <p className="mt-1 text-sm text-muted">
         It may have been removed, or the link is wrong.{" "}
-        <Link href="/messages" className="text-accent underline">
+        <Link href="/dashboard/messages" className="text-accent underline">
           Back to all messages
         </Link>
       </p>

@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api.public import tracking
+from app.api.public import beta, tracking
 from app.api.v1 import account, auth, messages, tracked_messages
 from app.core.config import get_settings
 from app.services.maintenance import sweep
@@ -52,6 +52,7 @@ app.include_router(auth.router)
 app.include_router(tracked_messages.router)
 app.include_router(messages.router)
 app.include_router(account.router)
+app.include_router(beta.router)
 app.include_router(tracking.router)
 
 

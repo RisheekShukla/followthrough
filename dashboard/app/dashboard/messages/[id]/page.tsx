@@ -26,7 +26,7 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="space-y-6">
-      <Link href="/messages" className="text-sm text-accent underline">
+      <Link href="/dashboard/messages" className="text-sm text-accent underline">
         All messages
       </Link>
 

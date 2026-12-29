@@ -8,7 +8,7 @@ Product scope and rules: [prd_document.md](prd_document.md).
 |---|---|
 | `backend/` | FastAPI API, SQLAlchemy models, Alembic migrations, tests |
 | `extension/` | Gmail Chrome extension (Manifest V3, TypeScript) |
-| `dashboard/` | Next.js dashboard: overview, message list, message timeline |
+| `dashboard/` | Next.js site: public pages (landing, pricing, privacy, report abuse) and the signed-in dashboard under `/dashboard` |
 | `deploy/` | Production deployment: compose file, HTTPS proxy, backups, [go-live checklist](deploy/GO_LIVE.md) |
 
 ## Local setup
@@ -73,7 +73,13 @@ The website where a sender sees what happened to their tracked emails.
 docker compose --profile dashboard up -d dashboard
 ```
 
-Then open <http://localhost:3000> and sign in with Google (the same account as in the extension).
+Then open <http://localhost:3000> for the public pages, or <http://localhost:3000/dashboard> and sign in
+with Google (the same account as in the extension).
+
+- Public pages live in `app/(marketing)/`; prices and plan features are in `lib/site.ts`.
+- "Join the beta" saves to the `beta_signups` table. List them with
+  `docker compose run --rm backend python -m scripts.beta_signups` (`--remove EMAIL` deletes one).
+- `CONTACT_EMAIL` (optional) is shown on the Privacy and Report-abuse pages.
 
 - The browser only talks to the dashboard. The dashboard passes requests to the API and keeps the
   session token in an httpOnly cookie, so the token never reaches page scripts.
