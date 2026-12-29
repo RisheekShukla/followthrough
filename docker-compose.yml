@@ -60,6 +60,30 @@ services:
       - extension_node_modules:/ext/node_modules
     command: sh -c "npm install --no-audit --no-fund && npm run typecheck && npm test && npm run build"
 
+  # The dashboard website, on http://localhost:3000:
+  #   docker compose --profile dashboard up -d dashboard
+  # API_BASE is the API address the browser is sent to for Google sign-in.
+  dashboard:
+    image: node:22-slim
+    profiles: ["dashboard"]
+    working_dir: /dash
+    environment:
+      API_INTERNAL_URL: http://backend:8000
+      API_PUBLIC_URL: ${API_BASE:-http://localhost:8000}
+      NEXT_TELEMETRY_DISABLED: "1"
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./dashboard:/dash
+      - dashboard_node_modules:/dash/node_modules
+      - dashboard_next:/dash/.next
+    ports:
+      - "3000:3000"
+    command: sh -c "npm install --no-audit --no-fund && npm run dev"
+    depends_on:
+      - backend
+
 volumes:
   pgdata:
   extension_node_modules:
+  dashboard_node_modules:
+  dashboard_next:
