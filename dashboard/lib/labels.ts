@@ -51,6 +51,8 @@ const REASONS: Record<string, string> = {
     "Within a minute of sending. Often Google checking the image by itself, so it is not counted.",
   unrecognised_client: "Came from an app we do not recognise, so it is not counted.",
   no_navigation_metadata: "Could not confirm a person clicked, so it is not counted.",
+  cloud_network:
+    "Came from a cloud data centre. Usually a mail security service testing the link, so it is not counted.",
   apple_mail_privacy_protection:
     "Apple Mail loads images by itself, whether or not the email is read.",
   automation_user_agent: "A security scanner or bot, not a person.",

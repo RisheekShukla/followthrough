@@ -64,7 +64,7 @@ def test_check_is_off_without_a_key(client, alice, monkeypatch):
         raise AssertionError("no lookup may happen without a key")
 
     monkeypatch.setattr(reputation, "_lookup", explode)
-    assert get_settings().safe_browsing_api_key is None
+    assert not get_settings().safe_browsing_api_key
     body = register(client, alice, "rep-off-1", [BAD]).json()
     assert len(body["links"]) == 1
 

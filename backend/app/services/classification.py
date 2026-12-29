@@ -16,6 +16,8 @@ import ipaddress
 import re
 from dataclasses import dataclass
 
+from app.services.cloud_networks import is_cloud_address
+
 OBSERVED = "observed"
 LIKELY_AUTOMATED = "likely_automated"
 UNCERTAIN = "uncertain"
@@ -108,6 +110,11 @@ def classify_click(signals: RequestSignals) -> tuple[str, str]:
     since = signals.seconds_since_sent
     if since is not None and since < CLICK_TOO_SOON_SECONDS:
         return LIKELY_AUTOMATED, "too_soon_after_send"
+    # Mail security services open links in a real browser inside a cloud data centre, with
+    # every header a person's browser would send. Only where it came from gives it away. It is
+    # "uncertain", not "automated": a few people do browse through a cloud-hosted VPN or desktop.
+    if is_cloud_address(signals.client_ip):
+        return UNCERTAIN, "cloud_network"
 
     if not _BROWSER_UA.search(signals.user_agent):
         return UNCERTAIN, "unrecognised_client"
