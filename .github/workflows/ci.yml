@@ -70,3 +70,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  images:
+    # The production images must always build (deploy/docker-compose.prod.yml).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target prod -t followthrough-api ./backend
+      - run: docker build -t followthrough-dashboard ./dashboard

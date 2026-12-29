@@ -233,7 +233,8 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 15. **Account deletion is immediate and permanent** in the beta, with no recovery period (approved 2026-12-29). Only a record that a deletion happened is kept, with no personal data.
 16. **Day 6 is built in two parts** (2026-12-29). Part 1, needing no domain, is built: do-not-track list, limits, abuse controls, disconnect and delete, housekeeping. Part 2 waits for our own domain: hosting, monitoring, restricting the API to our extension, and the inbox-versus-spam test.
     - **Abuse controls as built:** links to raw IP addresses or internal names are never tracked; a configurable block list of destinations is checked at registration and again at click time; an off switch per account stops new tracking, pauses its links on a neutral page and stops its pixels recording. The off switch is a command-line tool for now.
-    - **Not built yet:** checking destinations against an outside reputation service. The block list is maintained by hand.
+    - **Reputation check** (built 2026-12-29): link destinations are checked against Google Safe Browsing when a draft is registered, and links in emails sent in the last 14 days are re-checked hourly; a link flagged later is disabled. It is off until an API key is set, and a failed lookup never stops an email or its tracking. The link's address is sent to Google for the lookup, with nothing about the sender, recipient or message; the privacy notice must say so.
+    - **Deployment package** (built 2026-12-29): production images, HTTPS proxy, one-off migration step, daily database backups and a go-live checklist are in `deploy/`. Rehearsed locally; not yet run on a public domain.
 
 ---
 

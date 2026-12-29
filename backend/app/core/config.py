@@ -51,6 +51,13 @@ class Settings(BaseSettings):
     hourly_send_limit: int = 20
     # Link destinations that are never tracked or redirected to (a domain covers its subdomains).
     blocked_link_domains: list[str] = []
+    # Google Safe Browsing lookups for link destinations. Off when no key is set.
+    safe_browsing_api_key: str | None = None
+    # Registration waits at most this long; no answer means "not flagged" (checked again later).
+    safe_browsing_timeout_seconds: float = 0.7
+    # How often the sweep re-checks links in emails sent within `link_recheck_days`.
+    link_recheck_interval_minutes: int = 60
+    link_recheck_days: int = 14
 
     # Housekeeping (see app.services.maintenance). 0 turns the in-process timer off; the same
     # work can then be run from cron with `python -m scripts.sweep`.
@@ -65,6 +72,10 @@ class Settings(BaseSettings):
             raise ValueError("DEV_LOGIN_ENABLED must be false in production")
         if self.environment == "production" and not self.allowed_extension_ids:
             raise ValueError("ALLOWED_EXTENSION_IDS must be set in production")
+        if self.environment == "production":
+            for name in ("public_base_url", "dashboard_url"):
+                if not getattr(self, name).startswith("https://"):
+                    raise ValueError(f"{name.upper()} must be an https:// address in production")
         for name in ("secret_key", "token_key", "recipient_hmac_key"):
             if len(getattr(self, name)) < 32:
                 raise ValueError(f"{name.upper()} must be at least 32 characters")

@@ -3,6 +3,7 @@ import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from pydantic import BaseModel, EmailStr, Field
@@ -16,6 +17,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import derive_token, encrypt_address, hash_address, hash_token
 from app.models import (
+    AuditLog,
     ConnectedAccount,
     EngagementEvent,
     Message,
@@ -26,6 +28,7 @@ from app.services.classification import LIKELY_AUTOMATED, SENDER_VIEW
 from app.services.limits import REFUSAL_MESSAGES, tracking_refusal
 from app.services.links import link_rejection
 from app.services.messages import mark_cancelled, mark_sent
+from app.services.reputation import unsafe_urls
 from app.services.sent_copy import run_with_retries
 
 router = APIRouter(prefix="/v1/tracked-messages", tags=["tracked-messages"])
@@ -97,10 +100,17 @@ def _response(db: Session, message: Message, body: TrackedMessageIn) -> TrackedM
         .where(TrackedLink.message_id == message.id)
         .order_by(TrackedLink.position)
     ).all()
+    # Anything in the request that did not become a tracked link was skipped: by the rules,
+    # or because its destination was flagged as unsafe when the draft was registered.
+    tracked = {link.position for link in links}
     skipped = [
-        SkippedLinkOut(position=i, url=link.url, reason=reason)
+        SkippedLinkOut(
+            position=i,
+            url=link.url,
+            reason=link_rejection(link.url, link.text) or "unsafe_destination",
+        )
         for i, link in enumerate(body.links)
-        if (reason := link_rejection(link.url, link.text))
+        if i not in tracked
     ]
     return TrackedMessageOut(
         message_id=message.id,
@@ -189,16 +199,34 @@ def register_message(
             recipient_address_hash=hash_address(body.recipient_address),
         )
     )
-    for position, link in enumerate(body.links):
-        if link_rejection(link.url, link.text) is None:
-            db.add(
-                TrackedLink(
-                    message_id=message.id,
-                    position=position,
-                    token_hash=hash_token(derive_token(message.id, f"link:{position}")),
-                    validated_destination=link.url,
-                )
+    eligible = [
+        (position, link.url)
+        for position, link in enumerate(body.links)
+        if link_rejection(link.url, link.text) is None
+    ]
+    unsafe = unsafe_urls(url for _, url in eligible)
+    for position, url in eligible:
+        if url in unsafe:
+            continue  # left exactly as the sender wrote it
+        db.add(
+            TrackedLink(
+                message_id=message.id,
+                position=position,
+                token_hash=hash_token(derive_token(message.id, f"link:{position}")),
+                validated_destination=url,
             )
+        )
+    if unsafe:
+        # For abuse review: which account tried to track a flagged destination. Host only.
+        hosts = sorted({urlsplit(url).hostname or "" for url in unsafe})
+        db.add(
+            AuditLog(
+                workspace_id=auth.workspace_id,
+                actor_user_id=auth.user.id,
+                action="unsafe_link_not_tracked",
+                detail={"hosts": hosts},
+            )
+        )
     try:
         db.commit()
     except IntegrityError:
