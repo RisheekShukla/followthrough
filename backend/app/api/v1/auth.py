@@ -14,8 +14,10 @@ from app.core.auth import (
     SESSION_COOKIE,
     AuthContext,
     exchange_extension_code,
+    exchange_login_code,
     get_auth,
     issue_extension_code,
+    issue_login_code,
     login_user,
 )
 from app.core.config import get_settings
@@ -148,10 +150,13 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
 
     if connect_gmail:
         response = HTMLResponse(_CONNECTED_PAGE.format(email=html.escape(info["email"])))
-    else:
-        response = RedirectResponse(get_settings().dashboard_url, status_code=302)
-    _set_session_cookie(response, session_token)
-    return response
+        _set_session_cookie(response, session_token)
+        return response
+    # The dashboard lives on its own origin, so a cookie set here would not reach it. It gets a
+    # one-time code instead and swaps it, server to server, for its own session token.
+    code = await run_in_threadpool(issue_login_code, db, auth_subject, "web")
+    dashboard = get_settings().dashboard_url.rstrip("/")
+    return RedirectResponse(f"{dashboard}/auth/complete?code={code}", status_code=302)
 
 
 class ExtensionTokenIn(BaseModel):
@@ -162,6 +167,16 @@ class ExtensionTokenIn(BaseModel):
 def extension_token(body: ExtensionTokenIn, db: Session = Depends(get_db)):
     """Exchange the one-time sign-in code for the extension's session token."""
     result = exchange_extension_code(db, body.code)
+    if result is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")
+    token, email = result
+    return {"token": token, "email": email}
+
+
+@router.post("/auth/web/token")
+def web_token(body: ExtensionTokenIn, db: Session = Depends(get_db)):
+    """Exchange the one-time sign-in code for the dashboard's session token."""
+    result = exchange_login_code(db, body.code, "web")
     if result is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired code")
     token, email = result

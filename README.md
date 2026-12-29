@@ -8,7 +8,7 @@ Product scope and rules: [prd_document.md](prd_document.md).
 |---|---|
 | `backend/` | FastAPI API, SQLAlchemy models, Alembic migrations, tests |
 | `extension/` | Gmail Chrome extension (Manifest V3, TypeScript) |
-| `dashboard/` | Next.js dashboard (Day 5) |
+| `dashboard/` | Next.js dashboard: overview, message list, message timeline |
 
 ## Local setup
 
@@ -51,6 +51,27 @@ Then load it in Chrome:
 After changing extension code, run the build again and press the reload arrow on the extension's card.
 
 To build against a different backend: `API_BASE=https://your-host docker compose run --rm extension`.
+
+## Dashboard
+
+The website where a sender sees what happened to their tracked emails.
+
+```
+docker compose --profile dashboard up -d dashboard
+```
+
+Then open <http://localhost:3000> and sign in with Google (the same account as in the extension).
+
+- The browser only talks to the dashboard. The dashboard passes requests to the API and keeps the
+  session token in an httpOnly cookie, so the token never reaches page scripts.
+- Sign-in ends with the API sending a one-time code to `DASHBOARD_URL/auth/complete`
+  (`DASHBOARD_URL` is a backend setting, default `http://localhost:3000`).
+- `API_BASE` (repo-root `.env`) is the API address the browser is sent to for Google sign-in.
+  It must match the backend's `PUBLIC_BASE_URL`.
+- Checks: `docker compose --profile dashboard run --rm --no-deps dashboard sh -c "npm install && npm run typecheck && npm test && npm run build"`
+
+Only events classified `observed` count towards states and numbers. Everything else stays
+visible in a message's timeline, labelled as not counted.
 
 ## Testing with real Gmail (temporary public address)
 

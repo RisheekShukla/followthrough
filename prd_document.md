@@ -5,7 +5,7 @@
 **Working model:** Risheek (decisions) + Architecture/Review + Claude (implementation & testing)  
 **Market:** India-first, globally extensible  
 **Delivery target:** 7-day functional private-beta MVP sprint, Gmail only (public release is a separate milestone)  
-**Status:** v2.2 approved on 2026-12-27 (v2.1 plus Sent-copy cleaning in the beta); Days 1–2 built  
+**Status:** v2.2 approved on 2026-12-27 (v2.1 plus Sent-copy cleaning in the beta); Days 1–5 built  
 
 ---
 
@@ -76,7 +76,7 @@ Every tracked message maps to one of four states. Scanner noise is a classificat
 
 1. **Full Signal (High Confidence):** Open signal + scanner-filtered link click.
 2. **Engaged Without Open:** Pixel blocked or cached by a proxy, but the recipient clicked a link, or a reply was recorded (manually in P0, automatically in P1).
-3. **Open Only (Weak / Uncertain):** Only a pixel request arrived (labeled `observed` or `uncertain`) + follow-up reminder.
+3. **Open Only (Weak):** Only a pixel request classified `observed` arrived + follow-up reminder. Requests labeled `uncertain` (for example within 60 seconds of the send) are shown in the timeline but do not count, the same as automated ones (Decision 12).
 4. **No Signal Detected:** No human-classified open, click or reply yet — surfaced in the follow-up queue (or `Delivery Failed` if bounced, in P1). A message with only automated events is in this state.
 
 ### 4.2 Sender self-open suppression
@@ -165,6 +165,9 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 | `GET /v1/messages/{id}/timeline` | App session | Chronological event history with confidence labels |
 | `GET /v1/analytics/overview` | App session | Workspace-scoped aggregation with explicit denominators |
 | `PATCH /v1/messages/{id}/outcome` | App session | Manual outcome status (`pending_followup`, `replied`, `meeting_booked`, `won`/`lost`) |
+| `PUT /v1/messages/{id}/reminder` | App session | Set, complete or remove the follow-up reminder (shown in the dashboard; no notification in the beta) |
+| `POST /v1/messages/{id}/events/{event_id}/mine` | App session | "That was me": stop one open or click from counting |
+| `POST /v1/auth/web/token` | One-time code | Dashboard sign-in: swap the code from Google sign-in for a session token |
 | `GET/PUT /v1/suppressions` | App session | Manage the do-not-track list |
 | `DELETE /v1/account` | App session | Account disconnect & deletion workflow |
 | `POST /v1/billing/webhook` *(P1)* | Verified signature | Idempotent subscription state updates |
@@ -189,7 +192,7 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 - **Day 2 — Tracking Engine:** `GET /p/` pixel endpoint, `GET /r/` safe redirect endpoint, event ingestion, request-time classification, link eligibility rules, classification fixtures, failure/degradation tests.
 - **Days 3–4 — Gmail Extension:** MV3 private sideload; 1-to-1 HTML compose, toggles, duplicate-injection protection, send/undo detection, self-open suppression (extension layers plus Sent-copy cleaning through the Gmail API), tracking-off tests.
 - **Day 5 — Analytics Dashboard:** Next.js overview, message list, timeline, four states, confidence labels, manual outcomes/reminders, responsive UI.
-- **Day 6 — Hardening & Deployment:** Plan quota flag, abuse controls (reputation check, rate limits, kill switch), do-not-track list, HTTPS deployment, monitoring, disconnect/delete controls.
+- **Day 6 — Hardening & Deployment:** Plan quota flag, abuse controls (reputation check, rate limits, kill switch), do-not-track list, HTTPS deployment, monitoring, disconnect/delete controls. **Must-have: our own tracking domain** for links and images (never a shared free address), checked for inbox delivery before any beta user gets it (see Decision 10).
 - **Day 7 — Validation & Private Beta:** E2E tests from Gmail to Gmail, Outlook and Apple Mail recipients; edge cases (blocked images, scanners, outages, cross-tenant access, self-opens, undo send); load check; private beta for 10–20 invited users.
 
 ### Beta success criteria (proposed, 2-week beta)
@@ -215,6 +218,15 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
 9. **Open for discussion (starred):**
    - ★ **Links whose visible text is a web address stay untracked** (for example a link shown as `www.example.com`). Kept for now because a visible address that differs from the real destination looks like phishing to mail providers. Revisit with beta feedback.
    - **Decided 2026-12-28:** plain `http://` links are tracked and redirect to the original `http://` address, because Gmail's link dialog adds `http://` when the sender types an address without a scheme.
+10. **Own tracking domain is a must-have for the beta** (approved 2026-12-28). In a real Gmail test, a tracked email whose link and image pointed to a shared free tunnel address landed in spam ("similar to messages identified as spam in the past"); the same email without tracking landed in the inbox. Rules:
+    - Tracking links and images are served only from a domain we own. Shared free addresses are for developer testing only, never for beta users.
+    - The domain is used at low volume for some time before the beta, because a brand-new domain is also treated with suspicion.
+    - Before the beta, repeat the inbox-versus-spam test on that domain (tracked and untracked copies of the same email, Gmail to Gmail at minimum).
+    - **Open:** no domain has been bought yet. Owner: Risheek.
+11. **Opens in the first 60 seconds after a send are "uncertain"** (2026-12-28). Google fetches the tracking image by itself a few seconds after a message leaves, and Gmail's Undo Send wait delays that by up to 30 seconds. Cost: a real open inside the first minute is not counted as an open.
+
+12. **Only `observed` events count** (2026-12-28, built on Day 5). States and overview numbers use events classified `observed`. `uncertain` and `likely_automated` events stay visible in the timeline, labelled as not counted. Reason: after the 60-second rule, counting `uncertain` opens would mark almost every Gmail send as "opened". A manual outcome of replied, meeting booked, won or lost counts as engagement.
+13. **Reminders have no notifications in the beta** (approved 2026-12-28). They appear as a follow-up list in the dashboard only.
 
 ---
 
