@@ -64,6 +64,7 @@ Then load it in Chrome:
 After changing extension code, run the build again and press the reload arrow on the extension's card.
 
 To build against a different backend: `API_BASE=https://your-host docker compose run --rm extension`.
+The popup links to the dashboard at `DASHBOARD_BASE` (default `http://localhost:3000`).
 
 ## Dashboard
 

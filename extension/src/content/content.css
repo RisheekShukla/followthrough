@@ -13,6 +13,7 @@
   cursor: pointer;
   user-select: none;
   vertical-align: middle;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 .ft-toggle::before {
   content: "";
@@ -20,7 +21,9 @@
   height: 8px;
   border-radius: 50%;
   background: #c4c7c5;
+  transition: background 0.15s, box-shadow 0.15s;
 }
-.ft-toggle[aria-checked="true"] { border-color: #0b57d0; color: #0b57d0; }
-.ft-toggle[aria-checked="true"]::before { background: #0b57d0; }
+.ft-toggle:focus-visible { outline: 2px solid #047857; outline-offset: 2px; }
+.ft-toggle[aria-checked="true"] { border-color: #047857; color: #047857; background: #e6f6ee; }
+.ft-toggle[aria-checked="true"]::before { background: #059669; box-shadow: 0 0 0 3px rgb(5 150 105 / 0.2); }
 .ft-toggle[data-ft-blocked="true"] { opacity: 0.55; }

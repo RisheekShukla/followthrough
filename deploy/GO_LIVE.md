@@ -72,7 +72,7 @@ if the environment is unsafe (dev login on, a non-https address, no extension ID
 ## 6. Build the extension for production
 
 ```sh
-API_BASE=https://<TRACK_DOMAIN> docker compose run --rm extension
+API_BASE=https://<TRACK_DOMAIN> DASHBOARD_BASE=https://<APP_DOMAIN> docker compose run --rm extension
 ```
 
 Package `extension/dist`, note its ID, put the ID in `ALLOWED_EXTENSION_IDS` in `.env`, and
