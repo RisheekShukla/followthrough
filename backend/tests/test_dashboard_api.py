@@ -254,6 +254,29 @@ def test_overview_counts_with_what_they_are_out_of(client, db, alice):
     )
 
 
+def test_overview_daily_series_covers_every_day_and_adds_up_to_the_totals(client, db, alice):
+    both = send(client, alice, db, "daily-both")
+    send(client, alice, db, "daily-quiet", link=False)
+    client.get(both["pixel"], headers=OPEN)
+    client.get(both["link"], headers=CLICK, follow_redirects=False)
+
+    body = client.get("/v1/analytics/overview?days=7", headers=alice).json()
+    daily = body["daily"]
+
+    assert len(daily) == 8  # the period can touch eight calendar days
+    assert [day["date"] for day in daily] == sorted(day["date"] for day in daily)
+    assert daily[-1]["date"] == datetime.now(UTC).date().isoformat()
+    for key, total in (
+        ("sent", body["sent"]),
+        ("opened", body["opened"]["count"]),
+        ("clicked", body["clicked"]["count"]),
+        ("replied", body["replied"]["count"]),
+    ):
+        assert sum(day[key] for day in daily) == total
+    busy = [day for day in daily if day["sent"]]  # sent an hour ago: one day, usually today
+    assert [(day["sent"], day["opened"], day["clicked"]) for day in busy] == [(2, 1, 1)]
+
+
 def test_overview_is_all_zero_for_a_new_account(client, alice):
     body = client.get("/v1/analytics/overview", headers=alice).json()
     assert body["sent"] == 0

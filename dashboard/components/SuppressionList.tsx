@@ -29,19 +29,19 @@ export function SuppressionList({ items }: { items: Suppression[] }) {
             placeholder="name@company.com or company.com"
             autoComplete="off"
             spellCheck={false}
-            className="mt-1 w-full rounded border border-line bg-white px-2 py-1.5"
+            className="mt-1 w-full rounded border border-line bg-surface px-2 py-1.5"
           />
         </label>
         <button
           type="submit"
           disabled={busy || !value.trim()}
-          className="rounded bg-ink px-3 py-1.5 text-sm text-white disabled:opacity-60"
+          className="rounded bg-ink px-3 py-1.5 text-sm text-paper disabled:opacity-60"
         >
           Add
         </button>
       </form>
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -61,7 +61,7 @@ export function SuppressionList({ items }: { items: Suppression[] }) {
                 type="button"
                 disabled={busy}
                 onClick={() => run(() => change("DELETE", `/suppressions/${item.id}`))}
-                className="rounded border border-line bg-white px-2 py-1 text-sm text-muted hover:text-ink disabled:opacity-60"
+                className="rounded border border-line bg-surface px-2 py-1 text-sm text-muted hover:text-ink disabled:opacity-60"
               >
                 Remove
               </button>

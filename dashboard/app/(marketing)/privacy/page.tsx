@@ -22,8 +22,7 @@ export default function PrivacyPage() {
             the links you track.
           </li>
           <li>
-            Opens and clicks: the time and what kind of app it was. Not the IP
-            address.
+            Opens and clicks: the time and what kind of app it was. For link clicks, also the country and region. Never the IP address.
           </li>
           <li>Never the body of your emails.</li>
         </ul>
@@ -42,6 +41,7 @@ export default function PrivacyPage() {
             and when.
           </li>
           <li>We do not build profiles of you or follow you across senders.</li>
+          <li>If you click a link, the sender sees the country and region you clicked from. Nothing finer.</li>
           <li>
             Blocking images in your mail app stops open tracking. We never work
             around that.
@@ -67,7 +67,8 @@ export default function PrivacyPage() {
       <Part title="Sharing">
         <p>
           We do not sell data or show ads. Link addresses may be checked against
-          Google Safe Browsing to block harmful links.
+          Google Safe Browsing to block harmful links. Locations are worked out on our own server, using data from{" "}
+          <a href="https://db-ip.com">DB-IP</a>.
         </p>
       </Part>
       <Part title="Contact">

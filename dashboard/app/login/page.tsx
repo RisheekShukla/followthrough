@@ -1,7 +1,10 @@
+import Link from "next/link";
+
+import { Logo } from "@/components/marketing/art";
 import { API_PUBLIC } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export const metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
 export default async function LoginPage({
   searchParams,
@@ -10,28 +13,45 @@ export default async function LoginPage({
 }) {
   const { failed, expired } = await searchParams;
   return (
-    <main className="mx-auto mt-[18vh] max-w-sm px-6">
-      <h1 className="text-xl font-semibold">Followthrough</h1>
-      <p className="mt-2 text-sm text-muted">
-        See what happened to the emails you tracked. Sign in with the same Google account you use
-        in the Gmail extension.
-      </p>
-      {failed && (
-        <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
-          Sign-in did not finish. Please try again.
+    <div className="mk relative isolate grid min-h-screen place-items-center overflow-hidden px-5 py-10">
+      <div className="mk-aurora" aria-hidden>
+        <i />
+        <i />
+        <i />
+      </div>
+      <div className="mk-grid" aria-hidden />
+      <main className="mk-card mk-fade w-full max-w-sm p-8 text-center shadow-2xl shadow-black/10">
+        <Link href="/" aria-label="Followthrough home" className="inline-block">
+          <Logo />
+        </Link>
+        <h1 className="mt-6 text-3xl font-extrabold tracking-tight">Welcome back</h1>
+        <p className="mt-2 text-mk-muted">Use the same Google account as in the Gmail extension.</p>
+        {failed && (
+          <p
+            role="alert"
+            className="mt-5 rounded-xl border border-mk-bad px-3 py-2 text-sm font-bold text-mk-bad"
+          >
+            Sign-in did not finish. Please try again.
+          </p>
+        )}
+        {expired && !failed && (
+          <p
+            role="status"
+            className="mt-5 rounded-xl bg-mk-accent px-3 py-2 text-sm font-bold text-mk-on-accent"
+          >
+            You were signed out. Please sign in again.
+          </p>
+        )}
+        <a href={`${API_PUBLIC}/v1/auth/google/login`} className="mk-btn mt-7 w-full">
+          Sign in with Google
+        </a>
+        <p className="mt-5 text-sm text-mk-muted">
+          New here?{" "}
+          <Link href="/#beta" className="font-bold text-mk-primary underline">
+            Join the beta
+          </Link>
         </p>
-      )}
-      {expired && !failed && (
-        <p role="status" className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          You were signed out. Please sign in again.
-        </p>
-      )}
-      <a
-        href={`${API_PUBLIC}/v1/auth/google/login`}
-        className="mt-6 inline-block rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110"
-      >
-        Sign in with Google
-      </a>
-    </main>
+      </main>
+    </div>
   );
 }

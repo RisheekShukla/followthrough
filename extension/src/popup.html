@@ -2,20 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <style>
-      body { font: 13px/1.4 system-ui, sans-serif; width: 260px; margin: 0; padding: 14px; color: #1f1f1f; }
-      h1 { font-size: 14px; margin: 0 0 8px; }
-      p { margin: 0 0 10px; }
-      .muted { color: #5f6368; }
-      .warn { color: #b3261e; }
-      button { font: inherit; padding: 6px 12px; border-radius: 16px; border: 1px solid #747775; background: #fff; cursor: pointer; }
-      button.primary { background: #0b57d0; border-color: #0b57d0; color: #fff; }
-      label { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
-    </style>
+    <title>Followthrough</title>
+    <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <h1>Followthrough</h1>
-    <div id="app" class="muted">Loading…</div>
+    <main id="app" aria-live="polite"></main>
     <script src="popup.js"></script>
   </body>
 </html>

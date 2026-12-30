@@ -240,6 +240,13 @@ One **FastAPI** backend + **PostgreSQL** database + **Next.js** dashboard, servi
     - **Known limitation, accepted as is:** Outlook shows "Images and scripts have been blocked" on email from a sender it does not yet trust, and does not load the tracking image, so no open is recorded. This is the recipient's privacy protection and is never worked around (Section 2). Clicks are still recorded. A "links only" mode (no image, so no warning bar) was considered and not built; revisit with beta feedback.
     - **Open question:** in this test no image request arrived even after the reader pressed "Show content". Cause not yet known (the tunnel address may be blocked by the mailbox's security filtering). Re-test on our own domain.
     - **Clicks from cloud data centres are "uncertain"** (built): the mailbox's security service opened the link in a full browser from a Microsoft cloud address 139 seconds after the send, with every header a person's browser sends. Clicks from Amazon, Google and Microsoft cloud ranges are now labelled `uncertain` / `cloud_network` and not counted. The range list is generated from the providers' published lists and needs refreshing every few months.
+18. **Location of engagement** (built 2026-12-30):
+    - Each counted link click, and each open loaded by the recipient's own device, is stored with a **country and region** only. The address itself is used in memory and never stored, as section 2 already requires.
+    - **Opens through Gmail or Yahoo get no location.** Their servers fetch the image, so the address is the provider's, not the reader's. The dashboard says "location hidden by the mail provider" instead of showing a wrong place.
+    - Scanner clicks, automatic loads and the sender's own views get no location, because they are not counted.
+    - Shown per email ("Where they engaged") and across the period on the Overview. No city-level detail.
+    - Lookup is a local file (DB-IP City Lite, CC BY 4.0, credited on the dashboard and privacy page); no outside service is called. Earlier emails have no location, because addresses were never kept.
+    - Known limits: VPNs and office networks can shift the place; emails that are opened but never clicked show none.
 
 ---
 

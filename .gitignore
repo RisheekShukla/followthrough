@@ -20,3 +20,6 @@ dist/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Location lookup file (downloaded by scripts/update_geoip.py, about 130 MB)
+backend/app/data/geo/

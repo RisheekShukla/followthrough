@@ -25,8 +25,8 @@ export function OutcomePicker({ id, current }: { id: string; current: OutcomeTyp
               }
               className={`rounded-full border px-3 py-1 text-sm disabled:opacity-60 ${
                 active
-                  ? "border-ink bg-ink text-white"
-                  : "border-line bg-white text-muted hover:text-ink"
+                  ? "border-ink bg-ink text-paper"
+                  : "border-line bg-surface text-muted hover:text-ink"
               }`}
             >
               {OUTCOME_LABEL[outcome]}
@@ -38,7 +38,7 @@ export function OutcomePicker({ id, current }: { id: string; current: OutcomeTyp
         {current ? "Click the selected one again to clear it." : "Nothing recorded yet."}
       </p>
       {error && (
-        <p role="alert" className="mt-1 text-sm text-red-700">
+        <p role="alert" className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}

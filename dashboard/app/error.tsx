@@ -10,7 +10,7 @@ export default function ErrorPage({ reset }: { error: Error; reset: () => void }
       <button
         type="button"
         onClick={reset}
-        className="mt-4 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white"
+        className="mt-4 rounded-md bg-accent px-4 py-2 text-sm font-medium text-on-accent"
       >
         Try again
       </button>

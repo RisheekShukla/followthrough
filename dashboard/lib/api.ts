@@ -5,6 +5,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import type { OutcomeType, State } from "./labels";
+import type { Place } from "./places";
+import type { Day } from "./series";
 
 export const SESSION_COOKIE = "sid";
 export const API_INTERNAL = process.env.API_INTERNAL_URL ?? "http://localhost:8000";
@@ -38,9 +40,17 @@ export type TimelineEvent = {
   reason: string | null;
   counted: boolean;
   link_url: string | null;
+  country: string | null;
+  region: string | null;
+  location_hidden: boolean;
 };
 
-export type Timeline = { message: Message; events: TimelineEvent[] };
+export type Timeline = {
+  message: Message;
+  events: TimelineEvent[];
+  places: Place[];
+  hidden_opens: number;
+};
 
 export type Ratio = { count: number; out_of: number };
 
@@ -54,6 +64,9 @@ export type Overview = {
   outcomes: Record<OutcomeType, number>;
   follow_ups_due: number;
   follow_ups_upcoming: number;
+  daily: Day[];
+  places: Place[];
+  hidden_opens: number;
 };
 
 export type Me = { email: string; gmail_connected: boolean };

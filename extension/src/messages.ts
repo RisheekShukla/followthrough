@@ -28,6 +28,7 @@ export interface SessionState {
 
 export type Request =
   | { type: "getState" }
+  | { type: "getSummary" }
   | { type: "signIn" }
   | { type: "signOut" }
   | { type: "setTrackByDefault"; value: boolean }

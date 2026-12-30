@@ -6,7 +6,7 @@ import { change } from "@/lib/client";
 
 import { useAction } from "./useAction";
 
-const QUIET = "rounded border border-line bg-white px-3 py-1.5 text-sm hover:bg-paper disabled:opacity-60";
+const QUIET = "rounded border border-line bg-surface px-3 py-1.5 text-sm hover:bg-paper disabled:opacity-60";
 
 export function DisconnectGmail() {
   const { run, busy, error } = useAction();
@@ -28,7 +28,7 @@ export function DisconnectGmail() {
         <button
           type="button"
           disabled={busy}
-          className="rounded bg-ink px-3 py-1.5 text-white disabled:opacity-60"
+          className="rounded bg-ink px-3 py-1.5 text-paper disabled:opacity-60"
           onClick={async () => {
             if (await run(() => change("POST", "/account/gmail/disconnect"))) setAsking(false);
           }}
@@ -40,7 +40,7 @@ export function DisconnectGmail() {
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
@@ -80,18 +80,18 @@ export function DeleteAccount() {
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
           autoComplete="off"
-          className="mt-1 block w-40 rounded border border-line bg-white px-2 py-1.5"
+          className="mt-1 block w-40 rounded border border-line bg-surface px-2 py-1.5"
         />
       </label>
       <button
         type="submit"
         disabled={busy || typed !== "DELETE"}
-        className="rounded bg-red-700 px-3 py-1.5 text-white disabled:opacity-50"
+        className="rounded bg-danger px-3 py-1.5 text-on-danger disabled:opacity-50"
       >
         Delete my account
       </button>
       {error && (
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}

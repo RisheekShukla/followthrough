@@ -12,6 +12,9 @@ x-api: &api
   build:
     context: ../backend
     target: prod
+  # The location lookup file lives here (see GO_LIVE.md, "Locations"). Optional.
+  volumes:
+    - geo:/geo
   environment: &api-env
     ENVIRONMENT: production
     DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
@@ -27,6 +30,7 @@ x-api: &api
     SAFE_BROWSING_API_KEY: ${SAFE_BROWSING_API_KEY:-}
     BLOCKED_LINK_DOMAINS: ${BLOCKED_LINK_DOMAINS:-[]}
     DEV_LOGIN_ENABLED: "false"
+    GEOIP_DB_PATH: /geo/dbip-city-lite.mmdb
     # The proxy is the only thing that can reach the API, so its client-address headers are
     # trusted. They are what request-time classification sees as the reader's address.
     FORWARDED_ALLOW_IPS: "*"
@@ -123,6 +127,7 @@ services:
 
 volumes:
   pgdata:
+  geo:
   backups:
   caddy_data:
   caddy_config:

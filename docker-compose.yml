@@ -62,13 +62,15 @@ services:
 
   # Builds and tests the Chrome extension. Run on demand:
   #   docker compose run --rm extension            (install, typecheck, test, build)
-  # API_BASE picks the backend the built extension talks to.
+  # API_BASE picks the backend the built extension talks to; DASHBOARD_BASE is where its
+  # popup links to.
   extension:
     image: node:22-slim
     profiles: ["tools"]
     working_dir: /ext
     environment:
       API_BASE: ${API_BASE:-http://localhost:8000}
+      DASHBOARD_BASE: ${DASHBOARD_BASE:-http://localhost:3000}
     volumes:
       - ./extension:/ext
       - extension_node_modules:/ext/node_modules

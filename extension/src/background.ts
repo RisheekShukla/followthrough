@@ -3,6 +3,7 @@
  * It holds the session token, so the token never enters Gmail's page.
  */
 import { API_BASE, REGISTER_TIMEOUT_MS } from "./config";
+import type { LatestMessage, Ratio, Summary } from "./summary";
 import { refusalError, type RegisterResult, type Reply, type Request, type SessionState } from "./messages";
 
 interface Stored {
@@ -58,6 +59,29 @@ async function getState(): Promise<SessionState> {
   return state;
 }
 
+const SUMMARY_DAYS = 7;
+
+/** Recent numbers for the popup, read from the same endpoints the dashboard uses. */
+async function getSummary(): Promise<Summary> {
+  const [overview, latest] = await Promise.all([
+    api<{ sent: number; opened: Ratio; clicked: Ratio; replied: Ratio; follow_ups_due: number }>(
+      `/v1/analytics/overview?days=${SUMMARY_DAYS}`,
+      { method: "GET" },
+      6000,
+    ),
+    api<{ items: LatestMessage[] }>("/v1/messages?limit=3", { method: "GET" }, 6000),
+  ]);
+  return {
+    days: SUMMARY_DAYS,
+    sent: overview.sent,
+    opened: overview.opened,
+    clicked: overview.clicked,
+    replied: overview.replied,
+    followUpsDue: overview.follow_ups_due,
+    latest: latest.items.map(({ id, subject, recipient, sent_at, state }) => ({ id, subject, recipient, sent_at, state })),
+  };
+}
+
 async function signIn(): Promise<SessionState> {
   const redirect = chrome.identity.getRedirectURL();
   const url = `${API_BASE}/v1/auth/extension/start?redirect_uri=${encodeURIComponent(redirect)}`;
@@ -77,6 +101,8 @@ async function handle(request: Request): Promise<unknown> {
   switch (request.type) {
     case "getState":
       return getState();
+    case "getSummary":
+      return getSummary();
     case "signIn":
       return signIn();
     case "signOut":

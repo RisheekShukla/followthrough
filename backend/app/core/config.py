@@ -61,6 +61,8 @@ class Settings(BaseSettings):
 
     # Housekeeping (see app.services.maintenance). 0 turns the in-process timer off; the same
     # work can then be run from cron with `python -m scripts.sweep`.
+    # Local file for coarse recipient locations; see scripts/update_geoip.py. Optional.
+    geoip_db_path: str = "app/data/geo/dbip-city-lite.mmdb"
     sweep_interval_seconds: int = 300
     # A draft registered but never seen sent, and with no recipient activity, after this long.
     prepared_retention_days: int = 30

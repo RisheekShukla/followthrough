@@ -5,7 +5,7 @@ is reported as 404, the same as one that does not exist.
 """
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -24,7 +24,7 @@ from app.models import (
     Reminder,
     TrackedLink,
 )
-from app.services import engagement
+from app.services import engagement, geo
 from app.services.classification import LIKELY_AUTOMATED
 
 router = APIRouter(prefix="/v1", tags=["dashboard"])
@@ -68,11 +68,42 @@ class EventOut(BaseModel):
     reason: str | None
     counted: bool
     link_url: str | None
+    country: str | None  # two-letter code; set only when the recipient's own device was seen
+    region: str | None
+    location_hidden: bool  # counted, but it came through the mail provider's servers
+
+
+class PlaceOut(BaseModel):
+    """Counted activity from one place. Clicks, plus opens loaded by the recipient's device."""
+
+    country: str
+    region: str | None
+    opens: int
+    clicks: int
 
 
 class TimelineOut(BaseModel):
     message: MessageOut
     events: list[EventOut]
+    places: list[PlaceOut]
+    hidden_opens: int  # counted opens whose location the mail provider hides
+
+
+def _places(rows: list[tuple[str, str, int]], limit: int | None = None) -> list[PlaceOut]:
+    """Turn (coarse_region, event_type, count) rows into places, busiest first."""
+    found: dict[str, PlaceOut] = {}
+    for coarse_region, event_type, count in rows:
+        if coarse_region not in found:
+            country, region = geo.split(coarse_region)
+            found[coarse_region] = PlaceOut(country=country, region=region, opens=0, clicks=0)
+        if event_type == "open":
+            found[coarse_region].opens += count
+        elif event_type == "click":
+            found[coarse_region].clicks += count
+    ordered = sorted(
+        found.values(), key=lambda p: (-(p.opens + p.clicks), p.country, p.region or "")
+    )
+    return ordered[:limit] if limit else ordered
 
 
 class OutcomeIn(BaseModel):
@@ -194,19 +225,38 @@ def timeline(
         )
         .order_by(EngagementEvent.occurred_at_utc, EngagementEvent.id)
     ).all()
-    events = [
-        EventOut(
-            id=event.id,
-            type=event.event_type,
-            occurred_at=event.occurred_at_utc,
-            classification=event.classification,
-            reason=event.classification_reason,
-            counted=event.classification == "observed",
-            link_url=destination,
+    events = []
+    located: list[tuple[str, str, int]] = []
+    hidden_opens = 0
+    for event, destination in rows:
+        counted = event.classification == "observed"
+        hidden = (
+            counted
+            and event.event_type == "open"
+            and event.classification_reason in geo.HIDDEN_BY_PROVIDER
         )
-        for event, destination in rows
-    ]
-    return TimelineOut(message=message, events=events)
+        country = region = None
+        if counted and event.coarse_region:
+            country, region = geo.split(event.coarse_region)
+            located.append((event.coarse_region, event.event_type, 1))
+        hidden_opens += hidden
+        events.append(
+            EventOut(
+                id=event.id,
+                type=event.event_type,
+                occurred_at=event.occurred_at_utc,
+                classification=event.classification,
+                reason=event.classification_reason,
+                counted=counted,
+                link_url=destination,
+                country=country,
+                region=region,
+                location_hidden=hidden,
+            )
+        )
+    return TimelineOut(
+        message=message, events=events, places=_places(located), hidden_opens=hidden_opens
+    )
 
 
 @router.patch("/messages/{message_id}/outcome", response_model=MessageOut)
@@ -292,6 +342,16 @@ class Ratio(BaseModel):
     out_of: int
 
 
+class DayOut(BaseModel):
+    """What became of the emails sent on one day (UTC). Days add up to the overview totals."""
+
+    date: date
+    sent: int
+    opened: int
+    clicked: int
+    replied: int
+
+
 class OverviewOut(BaseModel):
     days: int
     sent: int
@@ -302,6 +362,9 @@ class OverviewOut(BaseModel):
     outcomes: dict[OutcomeType, int]
     follow_ups_due: int
     follow_ups_upcoming: int
+    daily: list[DayOut]  # one entry per day of the period, oldest first, empty days included
+    places: list[PlaceOut]  # where counted activity came from, busiest first (at most 8)
+    hidden_opens: int
 
 
 @router.get("/analytics/overview", response_model=OverviewOut)
@@ -312,16 +375,18 @@ def overview(
 ):
     """Counts for messages sent in the last `days` days, each with what it is counted out of."""
     now = datetime.now(UTC)
+    since = now - timedelta(days=days)
     scope = (Message.workspace_id == auth.workspace_id) & (Message.status == "sent")
     rows = (
         select(
+            func.date(func.timezone("UTC", Message.sent_at)).label("day"),
             engagement.state.label("state"),
             (engagement.open_count > 0).label("opened"),
             (engagement.click_count > 0).label("clicked"),
             engagement.has_links.label("has_links"),
             engagement.current_outcome.label("outcome"),
         )
-        .where(scope, Message.sent_at >= now - timedelta(days=days))
+        .where(scope, Message.sent_at >= since)
         .subquery()
     )
     totals = db.execute(
@@ -341,6 +406,56 @@ def overview(
             .group_by(rows.c.outcome)
         ).all()
     )
+    by_day = {
+        row.day: row
+        for row in db.execute(
+            select(
+                rows.c.day,
+                func.count().label("sent"),
+                func.count().filter(rows.c.opened).label("opened"),
+                func.count().filter(rows.c.clicked).label("clicked"),
+                func.count().filter(rows.c.outcome.in_(engagement.REPLY_OUTCOMES)).label("replied"),
+            ).group_by(rows.c.day)
+        )
+    }
+    daily = []
+    day = since.date()
+    while day <= now.date():
+        row = by_day.get(day)
+        daily.append(
+            DayOut(
+                date=day,
+                sent=row.sent if row else 0,
+                opened=row.opened if row else 0,
+                clicked=row.clicked if row else 0,
+                replied=row.replied if row else 0,
+            )
+        )
+        day += timedelta(days=1)
+    counted_events = (
+        select(EngagementEvent)
+        .join(Message, Message.id == EngagementEvent.message_id)
+        .where(
+            scope,
+            Message.sent_at >= since,
+            EngagementEvent.workspace_id == auth.workspace_id,
+            EngagementEvent.classification == "observed",
+        )
+        .subquery()
+    )
+    located = db.execute(
+        select(counted_events.c.coarse_region, counted_events.c.event_type, func.count())
+        .where(counted_events.c.coarse_region.is_not(None))
+        .group_by(counted_events.c.coarse_region, counted_events.c.event_type)
+    ).all()
+    hidden_opens = db.scalar(
+        select(func.count())
+        .select_from(counted_events)
+        .where(
+            counted_events.c.event_type == "open",
+            counted_events.c.classification_reason.in_(geo.HIDDEN_BY_PROVIDER),
+        )
+    )
     open_reminders = (
         select(func.count())
         .select_from(Reminder)
@@ -357,4 +472,7 @@ def overview(
         outcomes={name: by_outcome.get(name, 0) for name in OutcomeType.__args__},
         follow_ups_due=db.scalar(open_reminders.where(Reminder.due_at <= now)),
         follow_ups_upcoming=db.scalar(open_reminders.where(Reminder.due_at > now)),
+        daily=daily,
+        places=_places([tuple(row) for row in located], limit=8),
+        hidden_opens=hidden_opens,
     )

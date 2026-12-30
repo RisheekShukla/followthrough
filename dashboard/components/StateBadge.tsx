@@ -1,11 +1,19 @@
 import { STATE_INFO, type State } from "@/lib/labels";
 
 // Each state has its own colour and its own words, so colour is never the only cue.
-export const STATE_STYLE: Record<State, { badge: string; bar: string }> = {
-  full_signal: { badge: "bg-emerald-50 text-emerald-800 ring-emerald-200", bar: "bg-emerald-500" },
-  engaged_without_open: { badge: "bg-sky-50 text-sky-800 ring-sky-200", bar: "bg-sky-500" },
-  open_only: { badge: "bg-amber-50 text-amber-900 ring-amber-200", bar: "bg-amber-400" },
-  no_signal: { badge: "bg-slate-100 text-slate-700 ring-slate-200", bar: "bg-slate-300" },
+export const STATE_STYLE: Record<State, { badge: string }> = {
+  full_signal: { badge: "bg-ok-soft text-ok ring-ok-line" },
+  engaged_without_open: { badge: "bg-info-soft text-info ring-info-line" },
+  open_only: { badge: "bg-warn-soft text-warn ring-warn-line" },
+  no_signal: { badge: "bg-paper text-muted ring-line" },
+};
+
+// The same four states as chart colours (checked for colour-blind separation in both themes).
+export const STATE_COLOR: Record<State, string> = {
+  full_signal: "var(--chart-emerald)",
+  engaged_without_open: "var(--chart-blue)",
+  open_only: "var(--chart-amber)",
+  no_signal: "var(--chart-sent)",
 };
 
 export function StateBadge({ state }: { state: State }) {
