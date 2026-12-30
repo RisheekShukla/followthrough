@@ -6,16 +6,16 @@ export function Logo() {
   return (
     <span className="inline-flex items-center gap-2 text-lg font-extrabold tracking-tight">
       <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden>
-        <rect width="28" height="28" rx="8" fill="var(--mk-primary)" />
+        <rect width="28" height="28" rx="8" fill="var(--mk-primary, var(--app-accent))" />
         <path
           d="M7 14.5l4.5 4.5L21 9.5"
           fill="none"
-          stroke="var(--mk-on-primary)"
+          stroke="var(--mk-on-primary, var(--app-on-accent))"
           strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="22" cy="6" r="4" fill="var(--mk-accent)" />
+        <circle cx="22" cy="6" r="4" fill="var(--mk-accent, #ffc83d)" />
       </svg>
       Followthrough
     </span>

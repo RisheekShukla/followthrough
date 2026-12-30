@@ -20,6 +20,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import hash_token
 from app.models import EngagementEvent, Message, RecipientBinding, TrackedLink, Workspace
+from app.services import geo
 from app.services.classification import (
     LIKELY_AUTOMATED,
     SENDER_VIEW,
@@ -112,6 +113,7 @@ def _record(
     classification: tuple[str, str],
     now: datetime,
     link: TrackedLink | None = None,
+    client_ip: str | None = None,
 ) -> None:
     label, reason = classification
     db.add(
@@ -123,6 +125,7 @@ def _record(
             occurred_at_utc=now,
             classification=label,
             classification_reason=reason,
+            coarse_region=geo.region_for(client_ip, label, reason),
             source=source,
         )
     )
@@ -146,11 +149,12 @@ def open_pixel(token: str, request: Request, db: Session = Depends(get_db)):
                 and not _tracking_disabled(db, message)
                 and _accepts_events(db, message, now)
             ):
+                signals = _signals(request, message, now)
                 if message.sender_viewing_until and message.sender_viewing_until > now:
                     label = (LIKELY_AUTOMATED, SENDER_VIEW)
                 else:
-                    label = classify_open(_signals(request, message, now))
-                _record(db, message, "open", "pixel", label, now)
+                    label = classify_open(signals)
+                _record(db, message, "open", "pixel", label, now, client_ip=signals.client_ip)
             db.commit()
     except Exception:
         logger.exception("open pixel: failed to record event")
@@ -201,7 +205,16 @@ def link_redirect(token: str, request: Request, db: Session = Depends(get_db)):
             now = datetime.now(UTC)
             if locked is not None and _accepts_events(db, locked, now):
                 signals = _signals(request, locked, now)
-                _record(db, locked, "click", "redirect", classify_click(signals), now, link)
+                _record(
+                    db,
+                    locked,
+                    "click",
+                    "redirect",
+                    classify_click(signals),
+                    now,
+                    link,
+                    client_ip=signals.client_ip,
+                )
             db.commit()
         except Exception:
             logger.exception("redirect: failed to record event")

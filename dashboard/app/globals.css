@@ -1,15 +1,98 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
 
-  /* Dashboard (calm). */
-  --color-ink: #1c2024;
-  --color-muted: #60646c;
-  --color-line: #e4e6ea;
-  --color-paper: #f7f8fa;
-  --color-accent: #2f5fd0;
+/* Dashboard (calm). Same emerald as the public pages, quieter surfaces. Each utility reads
+   the --app-* variable where it is used, so the colours follow light or dark. */
+@theme inline {
+  --color-ink: var(--app-ink);
+  --color-muted: var(--app-muted);
+  --color-line: var(--app-line);
+  --color-paper: var(--app-paper);
+  --color-surface: var(--app-surface);
+  --color-accent: var(--app-accent);
+  --color-on-accent: var(--app-on-accent);
+  --color-danger: var(--app-danger);
+  --color-on-danger: var(--app-on-danger);
+  --color-danger-soft: var(--app-danger-soft);
+  --color-danger-line: var(--app-danger-line);
+  --color-warn: var(--app-warn);
+  --color-warn-soft: var(--app-warn-soft);
+  --color-warn-line: var(--app-warn-line);
+  --color-warn-bar: var(--app-warn-bar);
+  --color-ok: var(--app-ok);
+  --color-ok-soft: var(--app-ok-soft);
+  --color-ok-line: var(--app-ok-line);
+  --color-info: var(--app-info);
+  --color-info-soft: var(--app-info-soft);
+  --color-info-line: var(--app-info-line);
+  --color-quiet: var(--app-quiet);
+}
+
+:root {
+  color-scheme: light;
+  /* Neutral surfaces; emerald is kept for the brand, primary actions and positive signals. */
+  --app-ink: #18181b;
+  --app-muted: #5f5f68;
+  --app-line: #e4e4e7;
+  --app-paper: #f4f4f5;
+  --app-surface: #ffffff;
+  --app-accent: #047857;
+  --app-on-accent: #ffffff;
+  --app-danger: #b42318;
+  --app-on-danger: #ffffff;
+  --app-danger-soft: #fef3f2;
+  --app-danger-line: #fecdca;
+  --app-warn: #7a4a00;
+  --app-warn-soft: #fff7df;
+  --app-warn-line: #f3d98f;
+  --app-warn-bar: #f2a600;
+  --app-ok: #05603f;
+  --app-ok-soft: #e6f6ee;
+  --app-ok-line: #b3e2c9;
+  --app-info: #0b4f8a;
+  --app-info-soft: #e8f1fd;
+  --app-info-line: #b9d4f5;
+  --app-quiet: #a1a1aa;
+  --chart-emerald: #059669;
+  --chart-blue: #257de0;
+  --chart-amber: #f2a600;
+  --chart-sent: #a1a1aa;
+}
+
+/* The dashboard is light by default, whatever the device setting. The switch in its header
+   puts data-theme="dark" on the dashboard's wrapper (see app/dashboard/layout.tsx). */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --app-ink: #f4f4f5;
+  --app-muted: #a1a1aa;
+  --app-line: #2a2a2e;
+  --app-paper: #0c0c0e;
+  --app-surface: #18181b;
+  --app-accent: #34d399;
+  --app-on-accent: #02261a;
+  --app-danger: #f97066;
+  --app-on-danger: #2a0b08;
+  --app-danger-soft: #2b1512;
+  --app-danger-line: #5c2620;
+  --app-warn: #f5cf6b;
+  --app-warn-soft: #2a2210;
+  --app-warn-line: #5a4a1c;
+  --app-warn-bar: #d28e05;
+  --app-ok: #6ee7b7;
+  --app-ok-soft: #0f2a1f;
+  --app-ok-line: #1f4a38;
+  --app-info: #8ec2f7;
+  --app-info-soft: #0f2238;
+  --app-info-line: #1e3f66;
+  --app-quiet: #52525b;
+  --chart-emerald: #10b981;
+  --chart-blue: #338ced;
+  --chart-amber: #d28e05;
+  --chart-sent: #71717a;
 }
 
 /* Public pages (bold). "inline" makes each utility read the .mk variable where it is used,

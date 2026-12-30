@@ -21,7 +21,7 @@ function Chip({ to, active, label }: { to: string; active: boolean; label: strin
       href={to}
       aria-current={active ? "true" : undefined}
       className={`whitespace-nowrap rounded-full border px-3 py-1 text-sm ${
-        active ? "border-ink bg-ink text-white" : "border-line bg-white text-muted hover:text-ink"
+        active ? "border-ink bg-ink text-paper" : "border-line bg-surface text-muted hover:text-ink"
       }`}
     >
       {label}
@@ -67,7 +67,7 @@ export default async function MessagesPage({
       </nav>
 
       {list.items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-line bg-white p-8 text-center">
+        <div className="rounded-lg border border-dashed border-line bg-surface p-8 text-center">
           <p className="font-medium">
             {state || followUp ? "No emails match this filter" : "No tracked emails sent yet"}
           </p>
@@ -92,7 +92,7 @@ export default async function MessagesPage({
               {page > 1 && (
                 <Link
                   href={href({ state, followUp, page: page - 1 })}
-                  className="rounded border border-line bg-white px-3 py-1 hover:text-ink"
+                  className="rounded border border-line bg-surface px-3 py-1 hover:text-ink"
                 >
                   Newer
                 </Link>
@@ -100,7 +100,7 @@ export default async function MessagesPage({
               {page < pages && (
                 <Link
                   href={href({ state, followUp, page: page + 1 })}
-                  className="rounded border border-line bg-white px-3 py-1 hover:text-ink"
+                  className="rounded border border-line bg-surface px-3 py-1 hover:text-ink"
                 >
                   Older
                 </Link>

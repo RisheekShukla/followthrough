@@ -8,7 +8,7 @@ import { change } from "@/lib/client";
 import { LocalTime } from "./LocalTime";
 import { useAction } from "./useAction";
 
-const BUTTON = "rounded border border-line bg-white px-3 py-1 text-sm hover:bg-paper disabled:opacity-60";
+const BUTTON = "rounded border border-line bg-surface px-3 py-1 text-sm hover:bg-paper disabled:opacity-60";
 
 export function ReminderControl({ id, reminder }: { id: string; reminder: Reminder | null }) {
   const { run, busy, error } = useAction();
@@ -65,7 +65,7 @@ export function ReminderControl({ id, reminder }: { id: string; reminder: Remind
           type="date"
           value={date}
           onChange={(event) => setDate(event.target.value)}
-          className="rounded border border-line bg-white px-2 py-1 text-sm"
+          className="rounded border border-line bg-surface px-2 py-1 text-sm"
         />
         <button type="button" disabled={busy || !date} className={BUTTON} onClick={save}>
           Save
@@ -75,7 +75,7 @@ export function ReminderControl({ id, reminder }: { id: string; reminder: Remind
         Reminders appear in this dashboard only. No email or notification is sent.
       </p>
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

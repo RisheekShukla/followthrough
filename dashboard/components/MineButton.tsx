@@ -16,7 +16,7 @@ export function MineButton({ messageId, eventId }: { messageId: string; eventId:
       <button
         type="button"
         onClick={() => setAsking(true)}
-        className="rounded border border-line bg-white px-2 py-0.5 text-sm text-muted hover:text-ink"
+        className="rounded border border-line bg-surface px-2 py-0.5 text-sm text-muted hover:text-ink"
       >
         That was me
       </button>
@@ -29,7 +29,7 @@ export function MineButton({ messageId, eventId }: { messageId: string; eventId:
         type="button"
         disabled={busy}
         onClick={() => run(() => change("POST", `/messages/${messageId}/events/${eventId}/mine`))}
-        className="rounded bg-ink px-2 py-0.5 text-white disabled:opacity-60"
+        className="rounded bg-ink px-2 py-0.5 text-paper disabled:opacity-60"
       >
         Yes, it was me
       </button>
@@ -37,12 +37,12 @@ export function MineButton({ messageId, eventId }: { messageId: string; eventId:
         type="button"
         disabled={busy}
         onClick={() => setAsking(false)}
-        className="rounded border border-line bg-white px-2 py-0.5 text-muted hover:text-ink"
+        className="rounded border border-line bg-surface px-2 py-0.5 text-muted hover:text-ink"
       >
         Cancel
       </button>
       {error && (
-        <span role="alert" className="text-red-700">
+        <span role="alert" className="text-danger">
           {error}
         </span>
       )}

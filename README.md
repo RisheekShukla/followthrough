@@ -80,6 +80,9 @@ with Google (the same account as in the extension).
 - "Join the beta" saves to the `beta_signups` table. List them with
   `docker compose run --rm backend python -m scripts.beta_signups` (`--remove EMAIL` deletes one).
 - `CONTACT_EMAIL` (optional) is shown on the Privacy and Report-abuse pages.
+- Locations (country and region of link clicks) need a lookup file that is not in git:
+  `docker compose run --rm backend python -m scripts.update_geoip`, then restart the backend.
+  Without it the dashboard simply shows no locations.
 
 - The browser only talks to the dashboard. The dashboard passes requests to the API and keeps the
   session token in an httpOnly cookie, so the token never reaches page scripts.

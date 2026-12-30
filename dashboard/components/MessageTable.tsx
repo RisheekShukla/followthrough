@@ -19,7 +19,7 @@ function Counts({ message }: { message: Message }) {
 /** A list on small screens and a table-like grid on wide ones, from the same markup. */
 export function MessageTable({ messages }: { messages: Message[] }) {
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-white">
+    <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
       {messages.map((message) => (
         <li key={message.id}>
           <Link

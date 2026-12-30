@@ -4,7 +4,7 @@ import { SuppressionList } from "@/components/SuppressionList";
 import { apiGet, type Account, type Suppression } from "@/lib/api";
 import { percent, ratioText } from "@/lib/labels";
 
-const CARD = "rounded-lg border border-line bg-white p-4";
+const CARD = "rounded-lg border border-line bg-surface p-4";
 
 export default async function SettingsPage() {
   const [account, suppressions] = await Promise.all([
@@ -21,7 +21,7 @@ export default async function SettingsPage() {
       <h1 className="text-xl font-semibold">Settings</h1>
 
       {account.tracking_disabled && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+        <p role="alert" className="rounded-lg border border-danger-line bg-danger-soft p-4 text-sm text-danger">
           Tracking is switched off for this account, so your emails are sent untracked and your
           tracked links are paused. Please contact support.
         </p>
@@ -38,7 +38,7 @@ export default async function SettingsPage() {
         </p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-paper" aria-hidden="true">
           <div
-            className={`h-full rounded-full ${left === 0 ? "bg-red-500" : "bg-accent"}`}
+            className={`h-full rounded-full ${left === 0 ? "bg-danger" : "bg-accent"}`}
             style={{ width: `${share}%` }}
           />
         </div>
@@ -80,8 +80,8 @@ export default async function SettingsPage() {
         )}
       </section>
 
-      <section aria-labelledby="delete-heading" className={`${CARD} border-red-200`}>
-        <h2 id="delete-heading" className="font-semibold text-red-800">
+      <section aria-labelledby="delete-heading" className={`${CARD} border-danger-line`}>
+        <h2 id="delete-heading" className="font-semibold text-danger">
           Delete account
         </h2>
         <div className="mt-2">

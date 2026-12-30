@@ -105,6 +105,21 @@ docker compose -f docker-compose.prod.yml exec api python -m scripts.set_trackin
 docker compose -f docker-compose.prod.yml exec api python -m scripts.set_tracking --email user@example.com --on
 ```
 
+### Locations
+
+The dashboard shows the country and region of link clicks. That needs a lookup file
+(DB-IP City Lite, free, about 130 MB). Download it once after the first start, and again
+every month, then restart the API so it opens the new file:
+
+```sh
+docker compose -f docker-compose.prod.yml --env-file .env run --rm --user root api python -m scripts.update_geoip
+docker compose -f docker-compose.prod.yml --env-file .env restart api
+```
+
+Without the file everything still works; emails just show no location. The licence
+(CC BY 4.0) asks for the "IP Geolocation by DB-IP" credit, which is already on the
+dashboard card and the privacy page. Do not remove it.
+
 ## Not covered yet
 
 - Monitoring and alerts when something fails.
