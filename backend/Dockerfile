@@ -22,7 +22,9 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 COPY app ./app
 COPY scripts ./scripts
-RUN useradd --system --uid 10001 --no-create-home app
+RUN useradd --system --uid 10001 --no-create-home app \
+    # The monitor keeps its memory here; a volume mounted on it inherits the owner.
+    && mkdir /state && chown app /state
 USER app
 # Migrations are run by a separate one-off service, not here, so that several copies of the
 # API can start at once. FORWARDED_ALLOW_IPS names the proxy whose client-address headers are

@@ -23,3 +23,6 @@ Thumbs.db
 
 # Location lookup file (downloaded by scripts/update_geoip.py, about 130 MB)
 backend/app/data/geo/
+
+# Sample alert emails written by scripts.monitor --preview
+backend/alert-previews/
