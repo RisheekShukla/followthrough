@@ -31,6 +31,13 @@ x-api: &api
     BLOCKED_LINK_DOMAINS: ${BLOCKED_LINK_DOMAINS:-[]}
     DEV_LOGIN_ENABLED: "false"
     GEOIP_DB_PATH: /geo/dbip-city-lite.mmdb
+    # Alert emails (see GO_LIVE.md, "Alerts"). Off while ALERT_EMAIL_TO or SMTP_HOST is empty.
+    ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-[]}
+    ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     # The proxy is the only thing that can reach the API, so its client-address headers are
     # trusted. They are what request-time classification sees as the reader's address.
     FORWARDED_ALLOW_IPS: "*"
@@ -73,6 +80,28 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+
+  # Watches the API, the database, the dashboard, the backups and the disk, and emails
+  # problems, good news and a daily summary. It only reads: it changes nothing it watches.
+  monitor:
+    <<: *api
+    command: python -m scripts.monitor
+    restart: unless-stopped
+    profiles: ["alerts"]
+    environment:
+      <<: *api-env
+      MONITOR_API_URL: http://api:8000/healthz
+      MONITOR_DASHBOARD_URL: http://dashboard:3000/
+      MONITOR_BACKUP_DIR: /backups
+      MONITOR_DISK_PATH: /backups
+      MONITOR_STATE_PATH: /state/monitor.json
+      MONITOR_DIGEST_HOUR_UTC: ${MONITOR_DIGEST_HOUR_UTC:-3}
+    volumes:
+      - backups:/backups:ro
+      - monitor_state:/state
+    depends_on:
+      db:
+        condition: service_healthy
 
   dashboard:
     build:
@@ -129,5 +158,6 @@ volumes:
   pgdata:
   geo:
   backups:
+  monitor_state:
   caddy_data:
   caddy_config:

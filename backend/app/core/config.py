@@ -68,6 +68,28 @@ class Settings(BaseSettings):
     prepared_retention_days: int = 30
     cancelled_retention_days: int = 7
 
+    # Alert emails for whoever runs the service (see app.services.alerts and scripts/monitor.py).
+    # Off unless both a recipient and a mail server are set.
+    alert_email_to: list[str] = []
+    alert_email_from: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int = 587  # 465 uses TLS from the first byte; other ports upgrade with STARTTLS
+    smtp_starttls: bool = True
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    # The same unexpected error is emailed at most once in this long.
+    alert_error_quiet_minutes: int = 30
+    # Monitor (scripts/monitor.py): what it watches and when the daily summary goes out.
+    monitor_api_url: str = "http://localhost:8000/healthz"
+    monitor_dashboard_url: str | None = None
+    monitor_interval_seconds: int = 60
+    monitor_backup_dir: str | None = None
+    monitor_backup_max_age_hours: int = 26
+    monitor_disk_path: str = "/"
+    monitor_disk_min_percent_free: int = 15
+    monitor_state_path: str = "monitor-state.json"
+    monitor_digest_hour_utc: int = 3  # 03:00 UTC is 08:30 in India
+
     @model_validator(mode="after")
     def _validate(self) -> "Settings":
         if self.environment == "production" and self.dev_login_enabled:

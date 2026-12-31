@@ -120,8 +120,38 @@ Without the file everything still works; emails just show no location. The licen
 (CC BY 4.0) asks for the "IP Geolocation by DB-IP" credit, which is already on the
 dashboard card and the privacy page. Do not remove it.
 
+### Alerts
+
+A small monitor emails you when something breaks, when something good happens, and once a
+day with a summary.
+
+| You get an email when | Example subject |
+|---|---|
+| The API, database or dashboard stops answering (3 checks in a row), and when it is back | "MAYDAY: The API has left the chat" |
+| A request fails with an error nobody planned for (same error at most once per 30 minutes) | "Something went boom: KeyError" |
+| No fresh backup for 26 hours, or under 15% disk left | "Backup went missing. Future-you is nervous" |
+| The abuse controls switch tracking off for someone | "The bouncer threw someone out" |
+| Someone joins the beta, a new user signs in, or a tracked-email milestone is passed | "Ding ding! 2 new people want in" |
+| Every day at `MONITOR_DIGEST_HOUR_UTC` | "Yesterday at Followthrough: steady day at the office" |
+
+Set `ALERT_EMAIL_TO`, `SMTP_HOST`, `SMTP_USERNAME` and `SMTP_PASSWORD` in `.env` (the example
+file explains how with Gmail), then:
+
+```sh
+# Send one sample of every alert, to check the mail settings:
+docker compose -f docker-compose.prod.yml --env-file .env --profile alerts run --rm monitor python -m scripts.monitor --test
+# Start watching:
+docker compose -f docker-compose.prod.yml --env-file .env --profile alerts up -d monitor
+```
+
+Alerts never contain recipient addresses, email subjects, tracking links or IP addresses.
+Beta sign-up addresses are shortened (`p***@acme.com`).
+
+The monitor runs on the same server as everything else, so it cannot tell you that the whole
+server is gone. Two things cover that: the daily summary (if it stops arriving, look), and a
+free outside checker such as UptimeRobot pointed at `https://<TRACK_DOMAIN>/healthz`.
+
 ## Not covered yet
 
-- Monitoring and alerts when something fails.
 - Copying backups off the server automatically.
 - Running on more than one server.
